@@ -61,6 +61,13 @@ npm start
 ```
 The public website will be available at `http://localhost:3000`, and you can log into the admin dashboard at `http://localhost:3000/admin`.
 
+### Frontend Stylesheet
+The public site's Tailwind CSS is compiled into `public/css/tailwind.css`. After changing Tailwind classes or the theme, regenerate it with:
+```bash
+npm run build:css
+```
+Include the generated stylesheet when deploying.
+
 ## ☁️ Deployment
 
 This application is designed to be deployed on modern cloud platforms. 

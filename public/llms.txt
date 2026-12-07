@@ -46,9 +46,20 @@ The official site is a single-page overview of the club and its activities:
 - [Rotary family](https://rackirtipur.onrender.com/#family): the club's parent, sister, and sponsored youth-club relationships.
 - [Contact](https://rackirtipur.onrender.com/#contact): contact form and location information.
 
-## Club relationships
+## Clubs in Kirtipur and the Rotary-family network
 
-The website presents RAC Kirtipur within the Rotary family, identifies the Rotary Club of Kirtipur as its parent club, and features the Rotaract Club of Tribhuvan University as a sister club. It also describes sponsored Interact clubs as part of its youth leadership network. Names and relationship details shown on the site may be updated over time.
+The [Rotary family section](https://rackirtipur.onrender.com/#family) identifies clubs connected with the Rotaract Club of Kirtipur. The locations, relationships, IDs, charter dates, and activity status below reflect details displayed on the official website and may change.
+
+### Kirtipur clubs
+
+- **Rotary Club of Kirtipur (RC Kirtipur):** Parent sponsor club listed for RAC Kirtipur. Club ID 91249; charter date shown as 2 August 2020.
+- **Rotaract Club of Kirtipur (RAC Kirtipur):** Youth service club based in Kirtipur, Nepal. Club ID 8823912; charter date shown as 1 July 2020.
+- **Interact Club of Kirtipur Secondary School:** A sponsored youth club listed on the site as inactive/dormant since RY 2024–25. The site does not currently publish its club ID or charter date.
+
+### Other connected clubs
+
+- **Interact Club of Creative Academy:** Sponsored youth club in RAC Kirtipur's Rotary-family network. Club ID 227554; charter date shown as 14 August 2023.
+- **Rotaract Club of Tribhuvan University (TU):** Sister club in the network, listed separately from the Kirtipur-based clubs. Club ID 8825898; charter date shown as 29 August 2023. [Partner website](https://www.rotaractcluboftu.com/).
 
 ## Official social media
 
