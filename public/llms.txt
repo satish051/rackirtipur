@@ -14,6 +14,7 @@ The public website shares the club's impact overview, events, flagship initiativ
 
 - Club name: Rotaract Club of Kirtipur
 - Common abbreviation: RAC Kirtipur
+- Also known as in search queries: Rotaract Club Kirtipur
 - Location: Kirtipur, Nepal
 - Club ID shown on the website: 8823912
 - Charter date shown on the website: 1 July 2020
