@@ -52,6 +52,12 @@ const galleryLook = (i) => {
     const flip = GALLERY_FLIPS[String(card && card.flipDirection || '').trim().toLowerCase()] || GALLERY_FLIPS[defFlip];
     return { ...theme, hover: flip.hover, backFlip: flip.back };
 };
+// Family club logo from the admin (http(s) URL or a site path like /logo.png), else the fallback.
+const familyLogo = (type, fallback) => {
+    const club = (familyClubs || []).find(c => c.type === type);
+    const url = String(club && club.logoUrl || '').trim();
+    return /^(https?:\/\/|\/(?!\/))/i.test(url) ? url : fallback;
+};
 // JSON that cannot close the surrounding <script> tag.
 const jsonForScript = (value) => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 // Public contact address for the club (members' personal details are never shown).
@@ -883,7 +889,7 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
                             <span class="absolute top-4 right-4 text-[10px] font-extrabold uppercase tracking-widest bg-blue-500/10 text-blue-400 border border-blue-500/20 px-3 py-1 rounded-full">Tier 1 • Sponsor</span>
                             
                             <div class="w-16 h-16 mx-auto bg-white rounded-2xl flex items-center justify-center mb-5 border-2 border-blue-500/50 shadow-[0_0_15px_rgba(59,130,246,0.3)] p-1.5 group-hover:scale-110 transition-transform duration-300">
-                                <img crossorigin="anonymous" src="<%= optimizeCloudinaryImage('https://res.cloudinary.com/hdakk4bs/image/upload/v1785081271/308631013_464552259037961_5556843134288040009_n_jters6.jpg', 300) %>" alt="Parent Rotary Club logo: <%= familyClubs.find(c => c.type === 'parent')?.name || 'Rotary Club of Kirtipur' %>" loading="lazy" decoding="async" class="w-full h-full object-contain">
+                                <img crossorigin="anonymous" src="<%= optimizeCloudinaryImage(familyLogo('parent', 'https://res.cloudinary.com/hdakk4bs/image/upload/v1785081271/308631013_464552259037961_5556843134288040009_n_jters6.jpg'), 300) %>" alt="Parent Rotary Club logo: <%= familyClubs.find(c => c.type === 'parent')?.name || 'Rotary Club of Kirtipur' %>" loading="lazy" decoding="async" class="w-full h-full object-contain">
                             </div>
                             
                             <h4 class="text-xs font-bold text-blue-400 uppercase tracking-widest mb-1"><%= familyClubs.find(c => c.type === 'parent')?.sponsor || 'Parent Institution' %></h4>
@@ -918,7 +924,7 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
                                 
                                 <div class="flex items-center gap-4 mb-6">
                                     <div class="w-14 h-14 bg-white rounded-2xl flex items-center justify-center border-2 border-rota-cranberry/50 shadow-[0_0_15px_rgba(217,27,92,0.3)] group-hover:scale-110 transition-transform p-1.5">
-                                        <img crossorigin="anonymous" src="/logo.png" alt="Rotaract Club of Kirtipur (RAC Kirtipur) logo" width="131" height="133" loading="lazy" decoding="async" class="w-full h-full object-contain">
+                                        <img crossorigin="anonymous" src="<%= familyLogo('us', '/logo.png') %>" alt="Rotaract Club of Kirtipur (RAC Kirtipur) logo" width="131" height="133" loading="lazy" decoding="async" class="w-full h-full object-contain">
                                     </div>
                                     <div>
                                         <h4 class="text-xs font-bold text-rota-cranberry uppercase tracking-widest mb-1"><%= familyClubs.find(c => c.type === 'us')?.sponsor || 'Host Organization' %></h4>
@@ -953,7 +959,7 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
                                 
                                 <div class="flex items-center gap-4 mb-6">
                                     <div class="w-14 h-14 bg-white rounded-2xl flex items-center justify-center border-2 border-rota-gold/50 shadow-[0_0_15px_rgba(245,166,35,0.3)] group-hover:scale-110 transition-transform p-1.5">
-                                        <img crossorigin="anonymous" src="<%= optimizeCloudinaryImage('https://res.cloudinary.com/hdakk4bs/image/upload/v1785081004/logo.64b0cd7a64f5d38c1403_ddnawi.png', 300) %>" alt="Sister Rotaract Club of Tribhuvan University logo" loading="lazy" decoding="async" class="w-full h-full object-contain">
+                                        <img crossorigin="anonymous" src="<%= optimizeCloudinaryImage(familyLogo('sister', 'https://res.cloudinary.com/hdakk4bs/image/upload/v1785081004/logo.64b0cd7a64f5d38c1403_ddnawi.png'), 300) %>" alt="Sister Rotaract Club of Tribhuvan University logo" loading="lazy" decoding="async" class="w-full h-full object-contain">
                                     </div>
                                     <div>
                                         <h4 class="text-xs font-bold text-gray-400 group-hover:text-rota-gold uppercase tracking-widest mb-1"><%= familyClubs.find(c => c.type === 'sister')?.sponsor || 'Affiliated Chapter' %></h4>
@@ -999,7 +1005,7 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
                             
                             <div>
                                 <div class="w-12 h-12 mx-auto bg-cyan-500/10 rounded-xl flex items-center justify-center mb-4 border border-cyan-500/20 group-hover:scale-110 transition-transform relative z-10">
-                                    <svg class="w-6 h-6 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                                    <% const logo_interact1 = familyLogo('interact1', ''); %><% if (logo_interact1) { %><img crossorigin="anonymous" src="<%= optimizeCloudinaryImage(logo_interact1, 120) %>" alt="<%= familyClubs.find(c => c.type === 'interact1')?.name || 'Interact club' %> logo" loading="lazy" decoding="async" class="w-full h-full object-contain rounded-xl"><% } else { %><svg class="w-6 h-6 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg><% } %>
                                 </div>
                                 <h4 class="text-white font-heading font-bold text-base mb-1 group-hover:text-cyan-300 transition-colors relative z-10"><%= familyClubs.find(c => c.type === 'interact1')?.name || 'Interact Club of Creative Academy' %></h4>
                                 <p class="text-xs text-gray-400 font-medium tracking-wide relative z-10 mb-4"><%= familyClubs.find(c => c.type === 'interact1')?.sponsor || 'Sponsored by RC Kirtipur' %></p>
@@ -1025,7 +1031,7 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
                             
                             <div>
                                 <div class="w-12 h-12 mx-auto bg-gray-800 rounded-xl flex items-center justify-center mb-4 border border-gray-700 group-hover:scale-105 transition-transform relative z-10">
-                                    <svg class="w-6 h-6 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                                    <% const logo_interact2 = familyLogo('interact2', ''); %><% if (logo_interact2) { %><img crossorigin="anonymous" src="<%= optimizeCloudinaryImage(logo_interact2, 120) %>" alt="<%= familyClubs.find(c => c.type === 'interact2')?.name || 'Interact club' %> logo" loading="lazy" decoding="async" class="w-full h-full object-contain rounded-xl"><% } else { %><svg class="w-6 h-6 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg><% } %>
                                 </div>
                                 <h4 class="text-gray-300 font-heading font-bold text-base mb-1 group-hover:text-white transition-colors relative z-10"><%= familyClubs.find(c => c.type === 'interact2')?.name || 'Interact Club of Kirtipur Secondary School' %></h4>
                                 <p class="text-xs text-red-400/80 font-medium tracking-wide relative z-10 mb-4"><%= familyClubs.find(c => c.type === 'interact2')?.sponsor || 'Dormant since 2024/25' %></p>
