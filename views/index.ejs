@@ -32,6 +32,26 @@ const safeSvg = (svg) => {
     if (/<script|<foreignObject|<iframe|<object|<embed|<use|<image|\bon\w+\s*=|javascript:|href\s*=|xlink:/i.test(v)) return null;
     return v;
 };
+// Gallery card look from the admin's themeColor / flipDirection. Full class strings are
+// listed here so Tailwind compiles them. Each slot falls back to its original look.
+const GALLERY_THEMES = {
+    cranberry: { back: 'from-rota-cranberry to-rose-900', sub: 'text-rose-100' },
+    gold: { back: 'from-rota-gold to-yellow-600', sub: 'text-yellow-50' },
+    blue: { back: 'from-rota-blue to-blue-900', sub: 'text-blue-100' },
+};
+const GALLERY_FLIPS = {
+    right: { hover: 'group-hover:[transform:rotateY(180deg)]', back: '[transform:rotateY(180deg)]' },
+    left: { hover: 'group-hover:[transform:rotateY(-180deg)]', back: '[transform:rotateY(-180deg)]' },
+    up: { hover: 'group-hover:[transform:rotateX(180deg)]', back: '[transform:rotateX(180deg)]' },
+};
+const GALLERY_SLOT_DEFAULTS = [['cranberry', 'right'], ['gold', 'left'], ['blue', 'up']];
+const galleryLook = (i) => {
+    const card = (galleryCards || [])[i];
+    const [defTheme, defFlip] = GALLERY_SLOT_DEFAULTS[i];
+    const theme = GALLERY_THEMES[String(card && card.themeColor || '').trim().toLowerCase()] || GALLERY_THEMES[defTheme];
+    const flip = GALLERY_FLIPS[String(card && card.flipDirection || '').trim().toLowerCase()] || GALLERY_FLIPS[defFlip];
+    return { ...theme, hover: flip.hover, backFlip: flip.back };
+};
 // JSON that cannot close the surrounding <script> tag.
 const jsonForScript = (value) => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 // Public contact address for the club (members' personal details are never shown).
@@ -681,29 +701,29 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
                     <div class="space-y-5">
                         
                         <div class="h-48 reveal-item delay-200 group perspective-[1000px] cursor-pointer">
-                            <div class="relative w-full h-full transition-all duration-700 [transform-style:preserve-3d] group-hover:[transform:rotateY(180deg)] shadow-xl rounded-2xl">
+                            <% const look0 = galleryLook(0); %><div class="relative w-full h-full transition-all duration-700 [transform-style:preserve-3d] <%= look0.hover %> shadow-xl rounded-2xl">
                                 <div class="absolute inset-0 [-webkit-backface-visibility:hidden] [backface-visibility:hidden] rounded-2xl overflow-hidden">
                                     <img crossorigin="anonymous" src="<%= optimizeCloudinaryImage(galleryCards && galleryCards[0] ? galleryCards[0].imageUrl : 'https://res.cloudinary.com/hdakk4bs/image/upload/v1784909287/538837115_780728027811583_2099821907338216670_n_ywmoen.jpg', 800) %>" alt="<%= galleryCards && galleryCards[0] ? galleryCards[0].title : 'Community health project' %> — Rotaract Club of Kirtipur community service" loading="lazy" decoding="async" class="w-full h-full object-cover">
                                     <div class="absolute inset-0 bg-black/20"></div>
                                 </div>
-                                <div class="absolute inset-0 [-webkit-backface-visibility:hidden] [backface-visibility:hidden] [transform:rotateY(180deg)] bg-gradient-to-br from-rota-cranberry to-rose-900 rounded-2xl flex flex-col items-center justify-center p-5 text-center border border-white/20">
+                                <div class="absolute inset-0 [-webkit-backface-visibility:hidden] [backface-visibility:hidden] <%= look0.backFlip %> bg-gradient-to-br <%= look0.back %> rounded-2xl flex flex-col items-center justify-center p-5 text-center border border-white/20">
                                     <svg class="w-8 h-8 text-white/90 mb-2 drop-shadow-md" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
                                     <h4 class="font-heading font-bold text-white text-lg leading-tight"><%= galleryCards && galleryCards[0] ? galleryCards[0].title : 'Community Health' %></h4>
-                                    <p class="text-rose-100 text-xs mt-2 font-medium"><%= galleryCards && galleryCards[0] ? galleryCards[0].subtitle : 'Free medical camps for locals' %></p>
+                                    <p class="<%= look0.sub %> text-xs mt-2 font-medium"><%= galleryCards && galleryCards[0] ? galleryCards[0].subtitle : 'Free medical camps for locals' %></p>
                                 </div>
                             </div>
                         </div>
 
                         <div class="h-64 reveal-item delay-300 group perspective-[1000px] cursor-pointer">
-                            <div class="relative w-full h-full transition-all duration-700 [transform-style:preserve-3d] group-hover:[transform:rotateY(-180deg)] shadow-xl rounded-2xl">
+                            <% const look1 = galleryLook(1); %><div class="relative w-full h-full transition-all duration-700 [transform-style:preserve-3d] <%= look1.hover %> shadow-xl rounded-2xl">
                                 <div class="absolute inset-0 [-webkit-backface-visibility:hidden] [backface-visibility:hidden] rounded-2xl overflow-hidden">
                                     <img crossorigin="anonymous" src="<%= optimizeCloudinaryImage(galleryCards && galleryCards[1] ? galleryCards[1].imageUrl : 'https://res.cloudinary.com/hdakk4bs/image/upload/v1784909287/641587486_925528169998234_1893351172076347606_n_mb3dgl.jpg', 800) %>" alt="<%= galleryCards && galleryCards[1] ? galleryCards[1].title : 'Education drive' %> — RAC Kirtipur youth service" loading="lazy" decoding="async" class="w-full h-full object-cover">
                                     <div class="absolute inset-0 bg-black/20"></div>
                                 </div>
-                                <div class="absolute inset-0 [-webkit-backface-visibility:hidden] [backface-visibility:hidden] [transform:rotateY(-180deg)] bg-gradient-to-br from-rota-gold to-yellow-600 rounded-2xl flex flex-col items-center justify-center p-5 text-center border border-white/20">
+                                <div class="absolute inset-0 [-webkit-backface-visibility:hidden] [backface-visibility:hidden] <%= look1.backFlip %> bg-gradient-to-br <%= look1.back %> rounded-2xl flex flex-col items-center justify-center p-5 text-center border border-white/20">
                                     <svg class="w-8 h-8 text-white/90 mb-2 drop-shadow-md" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
                                     <h4 class="font-heading font-bold text-white text-lg leading-tight"><%= galleryCards && galleryCards[1] ? galleryCards[1].title : 'Education Drive' %></h4>
-                                    <p class="text-yellow-50 text-xs mt-2 font-medium"><%= galleryCards && galleryCards[1] ? galleryCards[1].subtitle : 'Empowering the next generation' %></p>
+                                    <p class="<%= look1.sub %> text-xs mt-2 font-medium"><%= galleryCards && galleryCards[1] ? galleryCards[1].subtitle : 'Empowering the next generation' %></p>
                                 </div>
                             </div>
                         </div>
@@ -713,15 +733,15 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
                     <div class="space-y-5 pt-12">
                         
                         <div class="h-64 reveal-item delay-200 group perspective-[1000px] cursor-pointer">
-                            <div class="relative w-full h-full transition-all duration-700 [transform-style:preserve-3d] group-hover:[transform:rotateX(180deg)] shadow-xl rounded-2xl">
+                            <% const look2 = galleryLook(2); %><div class="relative w-full h-full transition-all duration-700 [transform-style:preserve-3d] <%= look2.hover %> shadow-xl rounded-2xl">
                                 <div class="absolute inset-0 [-webkit-backface-visibility:hidden] [backface-visibility:hidden] rounded-2xl overflow-hidden">
                                     <img crossorigin="anonymous" src="<%= optimizeCloudinaryImage(galleryCards && galleryCards[2] ? galleryCards[2].imageUrl : 'https://res.cloudinary.com/hdakk4bs/image/upload/v1784909287/511157032_730585986159121_2448056749987998455_n_swg6rw.jpg', 800) %>" alt="<%= galleryCards && galleryCards[2] ? galleryCards[2].title : 'Youth leadership activity' %> — Rotaract Club Kirtipur" loading="lazy" decoding="async" class="w-full h-full object-cover">
                                     <div class="absolute inset-0 bg-black/20"></div>
                                 </div>
-                                <div class="absolute inset-0 [-webkit-backface-visibility:hidden] [backface-visibility:hidden] [transform:rotateX(180deg)] bg-gradient-to-br from-rota-blue to-blue-900 rounded-2xl flex flex-col items-center justify-center p-5 text-center border border-white/20">
+                                <div class="absolute inset-0 [-webkit-backface-visibility:hidden] [backface-visibility:hidden] <%= look2.backFlip %> bg-gradient-to-br <%= look2.back %> rounded-2xl flex flex-col items-center justify-center p-5 text-center border border-white/20">
                                     <svg class="w-8 h-8 text-white/90 mb-2 drop-shadow-md" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
                                     <h4 class="font-heading font-bold text-white text-lg leading-tight"><%= galleryCards && galleryCards[2] ? galleryCards[2].title : 'Youth Leadership' %></h4>
-                                    <p class="text-blue-100 text-xs mt-2 font-medium"><%= galleryCards && galleryCards[2] ? galleryCards[2].subtitle : "Building tomorrow's leaders" %></p>
+                                    <p class="<%= look2.sub %> text-xs mt-2 font-medium"><%= galleryCards && galleryCards[2] ? galleryCards[2].subtitle : "Building tomorrow's leaders" %></p>
                                 </div>
                             </div>
                         </div>
