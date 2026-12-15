@@ -29,6 +29,15 @@ AdminJS.registerAdapter({
 
 const getModelByName = (name) => Prisma.dmmf.datamodel.models.find(m => m.name === name);
 
+// Never send the stored Gmail app password back to the browser.
+const stripAppPassword = async (response) => {
+  const records = response.records || (response.record ? [response.record] : []);
+  for (const record of records) {
+    if (record && record.params) delete record.params.appPassword;
+  }
+  return response;
+};
+
 const start = async () => {
   const app = express();
 
@@ -205,7 +214,27 @@ const Components = {
         resource: { model: getModelByName('EmailConfig'), client: prisma },
         options: {
           navigation: { name: 'Settings' },
+          properties: {
+            appPassword: {
+              type: 'password',
+              isVisible: { list: false, show: false, filter: false, edit: true },
+              description: 'Leave blank when editing to keep the current app password.',
+            },
+          },
           actions: {
+            list: { after: stripAppPassword },
+            show: { after: stripAppPassword },
+            new: { after: stripAppPassword },
+            edit: {
+              before: async (request) => {
+                // A blank password field on edit means "keep the stored one".
+                if (request.method === 'post' && request.payload && !request.payload.appPassword) {
+                  delete request.payload.appPassword;
+                }
+                return request;
+              },
+              after: stripAppPassword,
+            },
             sendTestEmail: {
               actionType: 'record',
               icon: 'Mail',
@@ -226,15 +255,15 @@ const Components = {
                     text: 'Congratulations! Your email connection is set up successfully.',
                   });
 
-                  return {
+                  return stripAppPassword({
                     record: record.toJSON(context.currentAdmin),
                     notice: { message: 'Test email sent successfully! Please check your inbox.', type: 'success' },
-                  };
+                  });
                 } catch (error) {
-                  return {
+                  return stripAppPassword({
                     record: record.toJSON(context.currentAdmin),
                     notice: { message: 'Failed to send test email: ' + error.message, type: 'error' },
-                  };
+                  });
                 }
               },
               component: false, // Prevents AdminJS from looking for a React component
