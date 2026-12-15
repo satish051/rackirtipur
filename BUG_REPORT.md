@@ -97,7 +97,7 @@ The `seed*.js` files are one-off too. `seed_exec.js` updates hard-coded IDs 5/7/
 
 ### New questions (Phase 2)
 
-10. **Q10:** Should `Testimonial` get an `isActive` flag (a schema change) so admins can hide one without deleting it? Today every testimonial is shown.
+10. ~~**Q10:**~~ Decided: no `isActive` flag for now; all testimonials are shown.
 11. **Q11:** Gallery data in the seed file has all three cards as `cranberry`/`right`. If the live data is the same, cards 2 and 3 change look after deploy. Should I add a note in the admin, or is that fine?
 12. **Q12:** Real send test: no SMTP credentials exist locally (the leaked password must not be used, and `.env` has none). To send the one real test to your address, put the **new** app password in `.env.test` as `GMAIL_USER`/`GMAIL_PASS` (or tell me to add an Email Config row in the local test DB), and I'll run it with `EMAIL_REDIRECT_TO` set.
 
@@ -142,14 +142,14 @@ The `seed*.js` files are one-off too. `seed_exec.js` updates hard-coded IDs 5/7/
 | B16 | fixed | `623196d` | Tested with a `</script>` payload. |
 | B17 | fixed | `623196d` | Tested with `javascript:` URLs. |
 | B18 | fixed | `9a31697` | Tested with SMTP unreachable: the message is saved and the visitor gets 200. |
-| B19 | partly fixed | `3c734fe` | One client and a shutdown hook. **Neon `pgbouncer=true` + `directUrl`: diff prepared, waiting for your OK to apply** (see below). |
+| B19 | fixed | `3c734fe`, `7f13b58` | One client, a shutdown hook, and `directUrl = env("DIRECT_URL")`. Checked: the app, `npm start` and `prisma generate` run without `DIRECT_URL`; only the Prisma CLI needs it (clear P1012 error). Runtime works with `?pgbouncer=true&connection_limit=…` on `DATABASE_URL`, including the session store. |
 | B20 | open (cleanup) | — | Harmless on Postgres. |
 | B21 | fixed | `274a24c`, `24aa2a5` | |
 | B22 | fixed | `3c734fe` | |
 | B23 | open | — | Hero image still hard-coded (not in the Q4 list). |
 | B24 | fixed | `51550b6` | Gallery colour and flip from the admin; fall back per slot. **Note:** the old seed data has all three cards set to `cranberry` / `right` (the schema default), so if live data matches, cards 2 and 3 will change from gold/left and blue/up to cranberry/right until an admin edits them. |
 | B25 | fixed (logos) | `ea26afd` | Logos from `logoUrl` with fallback. `isActive` is still not used, and the `[INT2_ID]`/`[INT2_DATE]` placeholders remain. |
-| B26 | fixed | `d72aeeb` | All testimonials rotate in the same card. There is no `isActive` field on Testimonial, so all are shown (adding the field is a schema change: Q10). |
+| B26 | fixed | `d72aeeb` | All testimonials rotate in the same card. Decision: no `isActive` flag for now; all testimonials are shown. |
 | B27 | needs decision | — | Changes who appears on the site. |
 | B28 | fixed | `93a1ff2` | |
 | B29 | open (low) | — | |
@@ -224,23 +224,56 @@ A force-push doesn't remove old commits from GitHub straight away. They stay rea
 3. List any pull requests that touched those commits; GitHub has to remove their refs.
 4. Revoking the password is still the real fix. The purge only stops new copies from spreading.
 
-## Neon pooled URL + directUrl: diff prepared, NOT applied
+## Neon pooled URL + directUrl: applied (`7f13b58`)
 
-Proposed change to `prisma/schema.prisma` (validated with `prisma validate`; `prisma db push` through it worked against the local test DB):
+`prisma/schema.prisma` now has `directUrl = env("DIRECT_URL")`. No tables or data change.
 
-```diff
- datasource db {
--  provider = "postgresql"
--  url      = env("DATABASE_URL")
-+  provider  = "postgresql"
-+  // Pooled Neon URL (host contains "-pooler") with ?pgbouncer=true: used by the app at runtime.
-+  url       = env("DATABASE_URL")
-+  // Direct (unpooled) Neon URL: used only by the Prisma CLI (db push, migrate, introspection).
-+  directUrl = env("DIRECT_URL")
- }
+| Situation | Result |
+|---|---|
+| App start (`npm start`, including `NODE_ENV=production`) without `DIRECT_URL` | Starts normally; the runtime only uses `DATABASE_URL` |
+| `prisma generate` (run by `npm install` on Render) without `DIRECT_URL` | Works |
+| `prisma db push` / `migrate` without `DIRECT_URL` | Stops with `P1012: Environment variable not found: DIRECT_URL` (clear; nothing is changed) |
+| `DATABASE_URL` with `?pgbouncer=true&connection_limit=5` | App, admin login and the Postgres session store all work |
+
+## Purged `main` starts without `init.db`
+
+Checked on `main` (`2c0acac`) after the purge, against the local test database: `npm start` → `init-db.js` exits 0 (on a Postgres URL it does nothing; on a SQLite URL with no `init.db` it only logs "No init.db found to copy.") → `server.js` starts, `/` gives 200 and `/admin` redirects to the login page. Only the disabled one-off scripts (`extract_members.js`, `make_dynamic_v4.js`) refer to the removed HTML file, and nothing runs them.
+
+## Deploy order
+
+Follow these steps in order. Don't skip ahead: step (b) makes Render redeploy `main`.
+
+**(a) Set the Render environment variables** (Render → service → Environment), using the deploy checklist below:
+- `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `COOKIE_PASSWORD` (new, long, random)
+- `NODE_ENV=production`
+- `DATABASE_URL` = Neon **pooled** URL + `?sslmode=require&pgbouncer=true`
+- `DIRECT_URL` = Neon **direct** URL + `?sslmode=require`
+- Make sure `EMAIL_REDIRECT_TO` and `EMAIL_TRANSPORT` are **not** set.
+
+Saving env vars may trigger a redeploy of the current `main`. That is safe: the old code ignores the new variables.
+
+**(b) Force-push the purged history** (only after the old Gmail app password is revoked):
 ```
+git push --force origin main
+```
+Render redeploys `main` (`2c0acac`, the rewritten upstream code). It starts without `init.db` (checked above). Then follow "Instructions for anyone else who has cloned the repo" and contact GitHub Support (both in the purge section above).
 
-No tables or columns change and nothing in the database changes; this only tells Prisma which URL to use for what. Once you approve, I'll apply it, check that the app starts both with and without `DIRECT_URL` set (only the CLI should need it), and commit.
+**(c) Merge `fix/bug-audit` into `main` and deploy:**
+```
+git checkout main
+git merge --no-ff fix/bug-audit
+git push origin main          # normal push, not forced
+```
+Render runs `npm install` (adds `connect-pg-simple` and `pg`, runs `prisma generate`) and then `npm start`. On first start the app creates `session_store.session` by itself. No `prisma db push` is needed: the Prisma models didn't change.
+If the deploy log shows "Refusing to start: missing required environment variable(s)", go back to step (a).
+
+**(d) Check the live site:**
+- `/` loads. The stats, events (listed until the end of their day), gallery, testimonials and family club logos show. Board cards show no personal phone or email.
+- `/admin` redirects to the login page; log in with the new credentials. After a Render restart you stay logged in.
+- Admin → Settings → Email Config: enter the **new** Gmail app password (leave it blank to keep the current one) and press **Send Test Email**. Only the club inbox gets it.
+- Send one message through the website's contact form and check that it appears in Admin → Inbox and in the club inbox.
+
+**(e) Fix the gallery card colours if needed:** if cards 2 and 3 now look cranberry and flip right (the seed default), set them in Admin → Content → Gallery Card: card 2 `themeColor = gold`, `flipDirection = left`; card 3 `themeColor = blue`, `flipDirection = up`. That restores the previous look.
 
 ## Deploy checklist (Render)
 
@@ -252,8 +285,8 @@ Set these **before** deploying this branch. Without the first three the app refu
 | `ADMIN_PASSWORD` | **yes** | Long, unique admin password |
 | `COOKIE_PASSWORD` | **yes** | Random secret, 32+ characters (signs the session cookie) |
 | `NODE_ENV` | **yes** | `production` (Secure cookie, AdminJS production bundle, allows real email without a redirect) |
-| `DATABASE_URL` | **yes** | Neon **pooled** URL (`...-pooler...`), with `?sslmode=require&pgbouncer=true` once the schema change is applied |
-| `DIRECT_URL` | yes, once the schema change is applied | Neon **direct** (non-pooler) URL, `?sslmode=require`. Needed by `prisma db push`/`migrate` |
+| `DATABASE_URL` | **yes** | Neon **pooled** URL (`...-pooler...`), with `?sslmode=require&pgbouncer=true` |
+| `DIRECT_URL` | **yes** | Neon **direct** (non-pooler) URL, `?sslmode=require`. Only the Prisma CLI (`db push`/`migrate`) uses it; the app starts without it |
 | `EMAIL_REDIRECT_TO` | **no: leave unset on the live site** | Only for staging or testing: every email then goes only to this address |
 | `EMAIL_TRANSPORT` | **no: leave unset on the live site** | `json` builds emails without sending them (testing only) |
 | `GMAIL_USER` / `GMAIL_PASS` | optional | Only a fallback if no Email Config row exists in the admin. Normally leave unset |
