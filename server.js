@@ -86,7 +86,8 @@ const Components = {
             new: {
               after: async (response, request, context) => {
                 // If the event was successfully created via POST
-                if (request.method === 'post' && response.record && !response.record.errors) {
+                // record.errors is {} on success, so check that it is empty (it is never falsy).
+                if (request.method === 'post' && response.record && !Object.keys(response.record.errors || {}).length) {
                    const newEvent = response.record.params;
                    // Trigger the notification system in the background
                    notifyMembersOfNewEvent(newEvent).catch(console.error);
