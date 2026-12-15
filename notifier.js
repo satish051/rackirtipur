@@ -1,66 +1,73 @@
-import nodemailer from 'nodemailer';
 import { prisma } from './prisma.js';
+import { getMailer, escapeHtml } from './mailer.js';
 
-// Configure the email transporter using Gmail
-// Note: Requires process.env.GMAIL_USER and process.env.GMAIL_PASS (App Password)
-const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  auth: {
-    user: process.env.GMAIL_USER || 'yourclub@gmail.com',
-    pass: process.env.GMAIL_PASS || 'your-app-password'
-  }
-});
-
+// Emails every opted-in member about a newly created event.
+// One message per member, so recipients never see each other's addresses.
 export async function notifyMembersOfNewEvent(eventParams) {
   try {
     console.log(`[Notifier] New event created: ${eventParams.title}. Preparing to notify members...`);
 
-    // Fetch members who want to receive notifications and have an email
-    const membersToNotify = await prisma.member.findMany({
+    const mailer = await getMailer();
+    if (!mailer) {
+      console.log('[Notifier] SKIPPED: email is not configured (Settings > Email Config).');
+      return;
+    }
+
+    const members = await prisma.member.findMany({
       where: {
         receiveNotifications: true,
-        email: { not: null }
-      }
+        AND: [{ email: { not: null } }, { email: { not: '' } }],
+      },
     });
 
-    if (membersToNotify.length === 0) {
+    if (members.length === 0) {
       console.log('[Notifier] No members found with valid emails who opted into notifications.');
       return;
     }
 
-    const emailList = membersToNotify.map(m => m.email).join(', ');
-    console.log(`[Notifier] Sending event email to: ${emailList}`);
+    const eventDate = new Date(eventParams.date).toLocaleString('en-US', {
+      timeZone: 'Asia/Kathmandu',
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+    const e = {
+      title: escapeHtml(eventParams.title),
+      type: escapeHtml(eventParams.type),
+      location: escapeHtml(eventParams.location),
+      description: escapeHtml(eventParams.description),
+    };
+    const rsvp = /^https?:\/\//i.test(eventParams.rsvpLink || '') ? escapeHtml(eventParams.rsvpLink) : '';
 
-    const eventDate = new Date(eventParams.date).toLocaleString();
-
-    const mailOptions = {
-      from: `"Rotaract Club of Kirtipur" <${process.env.GMAIL_USER || 'yourclub@gmail.com'}>`,
-      to: emailList, 
-      subject: `Upcoming Event: ${eventParams.title}`,
-      html: `
+    const html = `
         <h2>You are invited to an upcoming Rotaract Event!</h2>
-        <p><strong>Event:</strong> ${eventParams.title}</p>
-        <p><strong>Date/Time:</strong> ${eventDate}</p>
-        <p><strong>Type:</strong> ${eventParams.type}</p>
-        ${eventParams.location ? `<p><strong>Location:</strong> ${eventParams.location}</p>` : ''}
-        ${eventParams.description ? `<p><strong>Description:</strong> ${eventParams.description}</p>` : ''}
-        ${eventParams.rsvpLink ? `<p><strong>RSVP:</strong> <a href="${eventParams.rsvpLink}">${eventParams.rsvpLink}</a></p>` : ''}
+        <p><strong>Event:</strong> ${e.title}</p>
+        <p><strong>Date/Time:</strong> ${escapeHtml(eventDate)} (Nepal time)</p>
+        <p><strong>Type:</strong> ${e.type}</p>
+        ${e.location ? `<p><strong>Location:</strong> ${e.location}</p>` : ''}
+        ${e.description ? `<p><strong>Description:</strong> ${e.description}</p>` : ''}
+        ${rsvp ? `<p><strong>RSVP:</strong> <a href="${rsvp}">${rsvp}</a></p>` : ''}
         <br>
         <p>See you there!</p>
         <p><em>Rotaract Club of Kirtipur</em></p>
-      `
-    };
+      `;
 
-    // Only actually send if credentials are provided, else just log it for development
-    if (process.env.GMAIL_USER && process.env.GMAIL_PASS) {
-      const info = await transporter.sendMail(mailOptions);
-      console.log(`[Notifier] Email successfully sent! Message ID: ${info.messageId}`);
-    } else {
-      console.log('[Notifier] SKIPPED sending email: GMAIL_USER and GMAIL_PASS environment variables are not set.');
-      console.log('[Notifier] Email Content would have been:');
-      console.log(mailOptions.html);
+    let sent = 0;
+    let failed = 0;
+    for (const member of members) {
+      try {
+        await mailer.send({
+          from: { name: 'Rotaract Club of Kirtipur', address: mailer.from },
+          to: member.email,
+          subject: `Upcoming Event: ${eventParams.title}`,
+          html,
+        });
+        sent++;
+      } catch (err) {
+        failed++;
+        console.error('[Notifier] Failed to send to member', member.id, err.message);
+      }
     }
-
+    console.log(`[Notifier] Event email sent to ${sent} of ${members.length} members (${failed} failed).`);
   } catch (error) {
     console.error('[Notifier] Error sending notifications:', error);
   }
