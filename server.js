@@ -43,6 +43,17 @@ const start = async () => {
 
   // Render terminates TLS at its proxy: trust one hop so req.ip and req.secure are right.
   app.set('trust proxy', 1);
+
+  // Basic security headers (no CSP yet: the page loads Google Translate and fonts).
+  app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    res.set({
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'SAMEORIGIN',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+    });
+    next();
+  });
   
   app.set('view engine', 'ejs');
 
@@ -439,28 +450,28 @@ const Components = {
 
   app.get('/', async (req, res) => {
     try {
-      const projects = await prisma.project.findMany();
-      const stats = await prisma.stat.findMany();
-      const testimonials = await prisma.testimonial.findMany();
-      const members = await prisma.member.findMany();
-      const notices = await prisma.noticePopup.findMany({
-        where: { isActive: true },
-        orderBy: { order: 'asc' }
-      });
-      const clubInfos = await prisma.clubInfo.findMany();
-      
-      const events = await prisma.event.findMany({
-        where: { date: { gte: new Date() } },
-        orderBy: { date: 'asc' },
-        take: 4
-      });
-      
-      const galleryCards = await prisma.galleryCard.findMany({
-        orderBy: { order: 'asc' }
-      });
-      
-      const familyClubs = await prisma.familyClub.findMany();
-      
+      // Independent queries: run them in parallel instead of one after another.
+      const [projects, stats, testimonials, members, notices, clubInfos, events, galleryCards, familyClubs] = await Promise.all([
+        prisma.project.findMany(),
+        prisma.stat.findMany(),
+        prisma.testimonial.findMany(),
+        prisma.member.findMany(),
+        prisma.noticePopup.findMany({
+          where: { isActive: true },
+          orderBy: { order: 'asc' }
+        }),
+        prisma.clubInfo.findMany(),
+        prisma.event.findMany({
+          where: { date: { gte: new Date() } },
+          orderBy: { date: 'asc' },
+          take: 4
+        }),
+        prisma.galleryCard.findMany({
+          orderBy: { order: 'asc' }
+        }),
+        prisma.familyClub.findMany(),
+      ]);
+
       const defaultStats = [
         { key: 'Projects Completed', value: '215' },
         { key: 'Active Members', value: '25' },
