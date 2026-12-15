@@ -463,7 +463,10 @@ const Components = {
         prisma.project.findMany(),
         prisma.stat.findMany(),
         prisma.testimonial.findMany(),
-        prisma.member.findMany(),
+        // Public page: never load members' personal email or phone.
+        prisma.member.findMany({
+          select: { id: true, name: true, role: true, image: true, isBoardMember: true, isExecutiveOfficer: true, vision: true },
+        }),
         prisma.noticePopup.findMany({
           where: { isActive: true },
           orderBy: { order: 'asc' }
