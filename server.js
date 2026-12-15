@@ -157,6 +157,8 @@ const Components = {
             sentAt: { isVisible: { edit: false, filter: true, list: true, show: true } },
           },
           actions: {
+            // A sent email is a record of what went out: it cannot be changed afterwards.
+            edit: { isAccessible: false },
             new: {
               after: async (response, request, context) => {
                 if (request.method === 'post' && response.record && !Object.keys(response.record.errors || {}).length) {
