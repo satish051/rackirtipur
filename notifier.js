@@ -1,7 +1,5 @@
 import nodemailer from 'nodemailer';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import { prisma } from './prisma.js';
 
 // Configure the email transporter using Gmail
 // Note: Requires process.env.GMAIL_USER and process.env.GMAIL_PASS (App Password)

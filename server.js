@@ -5,7 +5,8 @@ import session from 'express-session';
 import AdminJS, { ComponentLoader } from 'adminjs';
 import AdminJSExpress from '@adminjs/express';
 import { Database, Resource } from '@adminjs/prisma';
-import { PrismaClient, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import { prisma } from './prisma.js';
 import { notifyMembersOfNewEvent } from './notifier.js';
 import nodemailer from 'nodemailer';
 
@@ -23,8 +24,6 @@ AdminJS.registerAdapter({
   Resource,
   Database,
 });
-
-const prisma = new PrismaClient();
 
 const getModelByName = (name) => Prisma.dmmf.datamodel.models.find(m => m.name === name);
 
@@ -426,10 +425,29 @@ const Components = {
   });
 
   const port = process.env.PORT || 3000;
-  app.listen(port, () => {
+  const server = app.listen(port, () => {
     console.log(`AdminJS started on http://localhost:${port}${admin.options.rootPath}`);
     console.log(`Frontend started on http://localhost:${port}/`);
   });
+
+  const shutdown = (signal) => {
+    console.log(`${signal} received, shutting down.`);
+    server.close(async () => {
+      await prisma.$disconnect().catch(() => {});
+      process.exit(0);
+    });
+    // Do not hang forever if a request is stuck.
+    setTimeout(() => process.exit(0), 10000).unref();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 };
 
-start();
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled promise rejection:', reason);
+});
+
+start().catch((err) => {
+  console.error('Failed to start the server:', err);
+  process.exit(1);
+});
