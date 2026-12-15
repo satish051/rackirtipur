@@ -9,8 +9,17 @@ import { prisma } from './prisma.js';
 // Safety switches for testing:
 //   EMAIL_TRANSPORT=json    build every message but never send it (logged instead)
 //   EMAIL_REDIRECT_TO=addr  deliver every message to this one address only
+// Outside NODE_ENV=production a real send needs one of the two, so local runs
+// can never email members.
 
 const isStubbed = () => process.env.EMAIL_TRANSPORT === 'json';
+
+if (process.env.EMAIL_REDIRECT_TO) {
+  console.warn(`[mail] EMAIL_REDIRECT_TO is set: every outgoing email goes ONLY to ${process.env.EMAIL_REDIRECT_TO}.`);
+}
+if (process.env.EMAIL_TRANSPORT === 'json') {
+  console.warn('[mail] EMAIL_TRANSPORT=json: emails are built but never sent.');
+}
 
 function resolveSettings(config) {
   if (config && config.emailAddress && config.appPassword) {
@@ -55,23 +64,31 @@ export async function getMailer(configOverride) {
     async send(message) {
       let msg = message;
       const redirectTo = process.env.EMAIL_REDIRECT_TO;
+      if (!isStubbed() && !redirectTo && process.env.NODE_ENV !== 'production') {
+        throw new Error('Refusing to send real email outside production without EMAIL_REDIRECT_TO (or use EMAIL_TRANSPORT=json).');
+      }
       if (redirectTo) {
+        // Testing guard: nothing may reach anyone except this one address.
         msg = {
           ...message,
           to: redirectTo,
           cc: undefined,
           bcc: undefined,
+          envelope: { from: settingsFrom(message), to: [redirectTo] },
           subject: `[TEST, was to: ${[].concat(message.to || []).join(', ')}] ${message.subject}`,
         };
       }
       const info = await transporter.sendMail(msg);
       if (isStubbed()) {
-        console.log(`[mail:stub] NOT sent. to=${[].concat(msg.to || []).join(', ')} subject="${msg.subject}"`);
+        const rcpt = (info.envelope && info.envelope.to) || [];
+        console.log(`[mail:stub] NOT sent. envelope-to=${rcpt.join(', ')} subject="${msg.subject}"`);
       }
       return info;
     },
   };
 }
+
+const settingsFrom = (message) => (typeof message.from === 'object' ? message.from.address : undefined);
 
 export const escapeHtml = (value) =>
   String(value ?? '')
