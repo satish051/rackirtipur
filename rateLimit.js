@@ -20,7 +20,10 @@ export function createRateLimiter({ windowMs, max, message }) {
     const recent = (hits.get(ip) || []).filter((t) => t > now - windowMs);
     if (recent.length >= max) {
       res.set('Retry-After', String(Math.ceil(windowMs / 1000)));
-      return res.status(429).json({ error: message || 'Too many requests. Please try again later.' });
+      const text = message || 'Too many requests. Please try again later.';
+      return req.is('application/json') || req.accepts(['html', 'json']) === 'json'
+        ? res.status(429).json({ error: text })
+        : res.status(429).type('text').send(text);
     }
     recent.push(now);
     hits.set(ip, recent);

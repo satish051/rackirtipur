@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import * as url from 'url';
+import crypto from 'crypto';
 import express from 'express';
 import session from 'express-session';
 import AdminJS, { ComponentLoader } from 'adminjs';
@@ -297,15 +298,17 @@ const Components = {
     rootPath: '/admin',
   });
 
-  const DEFAULT_ADMIN = {
-    email: process.env.ADMIN_EMAIL,
-    password: process.env.ADMIN_PASSWORD,
-  };
+  // Compare fixed-length hashes so the check takes the same time whatever is typed.
+  const sha256 = (value) => crypto.createHash('sha256').update(String(value ?? '')).digest();
+  const safeEqual = (a, b) => crypto.timingSafeEqual(sha256(a), sha256(b));
 
   const adminRouter = AdminJSExpress.buildAuthenticatedRouter(admin, {
     authenticate: async (email, password) => {
-      if (email === DEFAULT_ADMIN.email && password === DEFAULT_ADMIN.password) {
-        return DEFAULT_ADMIN;
+      const emailOk = safeEqual(email, process.env.ADMIN_EMAIL);
+      const passwordOk = safeEqual(password, process.env.ADMIN_PASSWORD);
+      if (emailOk && passwordOk) {
+        // Only the email goes into the session: AdminJS sends this object to the browser.
+        return { email: process.env.ADMIN_EMAIL };
       }
       return null;
     },
@@ -313,9 +316,21 @@ const Components = {
     cookiePassword: process.env.COOKIE_PASSWORD,
   }, null, {
     resave: false,
-    saveUninitialized: true,
+    saveUninitialized: false,
     secret: process.env.COOKIE_PASSWORD,
+    cookie: {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+    },
   });
+
+  // Slow down password guessing: 10 login attempts per 15 minutes per IP.
+  app.post(`${admin.options.rootPath}/login`, createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    message: 'Too many login attempts. Please wait 15 minutes and try again.',
+  }));
 
   app.use(admin.options.rootPath, adminRouter);
   
