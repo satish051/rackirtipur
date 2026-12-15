@@ -9,6 +9,16 @@ import { PrismaClient, Prisma } from '@prisma/client';
 import { notifyMembersOfNewEvent } from './notifier.js';
 import nodemailer from 'nodemailer';
 
+// Admin credentials and the session secret must come from the environment.
+// There are deliberately no fallbacks: a missing value stops the app.
+const REQUIRED_ENV = ['ADMIN_EMAIL', 'ADMIN_PASSWORD', 'COOKIE_PASSWORD'];
+const missingEnv = REQUIRED_ENV.filter((name) => !process.env[name] || !process.env[name].trim());
+if (missingEnv.length) {
+  console.error(`Refusing to start: missing required environment variable(s): ${missingEnv.join(', ')}.`);
+  console.error('Set them in .env (local) or in the Render dashboard (production).');
+  process.exit(1);
+}
+
 AdminJS.registerAdapter({
   Resource,
   Database,
@@ -293,8 +303,8 @@ const Components = {
   });
 
   const DEFAULT_ADMIN = {
-    email: process.env.ADMIN_EMAIL || 'admin@example.com',
-    password: process.env.ADMIN_PASSWORD || 'password123',
+    email: process.env.ADMIN_EMAIL,
+    password: process.env.ADMIN_PASSWORD,
   };
 
   const adminRouter = AdminJSExpress.buildAuthenticatedRouter(admin, {
@@ -305,11 +315,11 @@ const Components = {
       return null;
     },
     cookieName: 'adminjs',
-    cookiePassword: process.env.COOKIE_PASSWORD || 'rotaract-kirtipur-super-secret-cookie-password-change-this',
+    cookiePassword: process.env.COOKIE_PASSWORD,
   }, null, {
     resave: false,
     saveUninitialized: true,
-    secret: process.env.COOKIE_PASSWORD || 'rotaract-kirtipur-super-secret-cookie-password-change-this',
+    secret: process.env.COOKIE_PASSWORD,
   });
 
   app.use(admin.options.rootPath, adminRouter);
