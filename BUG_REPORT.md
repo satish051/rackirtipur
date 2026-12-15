@@ -1,6 +1,6 @@
 # Bug report: Rotaract Club of Kirtipur website and admin CMS
 
-Audit date: 2026-12-15 · Branch: `fix/bug-audit` (rebased onto `origin/main` `df67bdb`) · Phase 2 in progress
+Audit date: 2026-12-15 · Branch: `fix/bug-audit` (rebased onto `origin/main` `df67bdb`) · Phase 2 · **history rewritten on 2026-12-15 (not pushed)**: all commit hashes below are post-purge
 
 > Line numbers in the findings table refer to the code at audit time. `views/index.ejs` changed upstream (`df67bdb`), so its line numbers have shifted by roughly +80.
 
@@ -15,7 +15,7 @@ Audit date: 2026-12-15 · Branch: `fix/bug-audit` (rebased onto `origin/main` `d
 - I did **not** log in to the admin, create records, or send any email. The `.env` database looks like the live Neon database.
 - There is no Render config file (`render.yaml`) in the repo, so I couldn't check the Render settings. See the questions below.
 - `git ls-remote` works without credentials, so **the GitHub repo is public**. The remote `HEAD` (`df67bdb`) is ahead of local `main` (`7893501`): someone has pushed since your last fetch.
-- Your uncommitted `server.js` change (moving the login welcome text to `components.Login.welcomeMessage`, the correct AdminJS 7 key) is committed as-is in `0906724`.
+- Your uncommitted `server.js` change (moving the login welcome text to `components.Login.welcomeMessage`, the correct AdminJS 7 key) is committed as-is in `4760a21`.
 
 ## Findings
 
@@ -95,6 +95,12 @@ The `seed*.js` files are one-off too. `seed_exec.js` updates hard-coded IDs 5/7/
 8. **Q8:** Which test email address should I use in Phase 2? Until you answer, all email is stubbed with Nodemailer's `jsonTransport`.
 9. **Q9:** OK to purge `init.db` from git history and force-push? (Rotating the Gmail password is needed either way.)
 
+### New questions (Phase 2)
+
+10. **Q10:** Should `Testimonial` get an `isActive` flag (a schema change) so admins can hide one without deleting it? Today every testimonial is shown.
+11. **Q11:** Gallery data in the seed file has all three cards as `cranberry`/`right`. If the live data is the same, cards 2 and 3 change look after deploy. Should I add a note in the admin, or is that fine?
+12. **Q12:** Real send test: no SMTP credentials exist locally (the leaked password must not be used, and `.env` has none). To send the one real test to your address, put the **new** app password in `.env.test` as `GMAIL_USER`/`GMAIL_PASS` (or tell me to add an Email Config row in the local test DB), and I'll run it with `EMAIL_REDIRECT_TO` set.
+
 ## Improvements (not bugs)
 
 - Run bulk and event emails as a background job with progress, instead of inside the request.
@@ -111,46 +117,49 @@ The `seed*.js` files are one-off too. `seed_exec.js` updates hard-coded IDs 5/7/
 
 - All testing ran against a **local throwaway PostgreSQL 15 cluster** (`rotaract_test` on `localhost:55432`, created in the session scratchpad). It was never run against Neon.
 - `.env.test` (gitignored by `.env.*`) points at it. The test launcher aborts unless `DATABASE_URL` is `@localhost:55432`.
-- Email was stubbed for every test (`EMAIL_TRANSPORT=json`) and no message was sent. All test recipients were `@example.test`. No test email address was provided, so no real send was tried.
+- Email was stubbed for every test (`EMAIL_TRANSPORT=json`) and no message was sent. All test recipients were `@example.test`. The redirect guard was verified with the stub (every envelope went only to the test address). **No real send yet**: there are no SMTP credentials locally (Q12).
 - Checked after the fixes: `/`, admin login, create and edit for every model, marking a contact message as read, the dashboard API, bulk email, the test-email action, event notifications, and the contact form (valid input, invalid input, honeypot, rate limit, header injection, SMTP down).
 
 ## Status
 
 | ID | Status | Commit | Notes |
 |---|---|---|---|
-| B01 | **needs your go-ahead** | — | Code side done in `7d34a2a` (`.gitignore` no longer re-includes `init.db`). Purging history and force-pushing are waiting for you; see the purge plan below. Rotate the Gmail app password first. |
-| B02 | fixed | `b6665a7` | Tested: creating an event emails each opted-in member once. Editing doesn't email, and neither does an invalid event. |
-| B03 | fixed | `e4e1d33` | One message per member. |
-| B04 | fixed | `8a3e63c`, `e4e1d33` | `mailer.js` is the one place that sends email: `EmailConfig` first, then env vars as a fallback. Test switches `EMAIL_TRANSPORT=json` and `EMAIL_REDIRECT_TO`. |
-| B05 | fixed | `3a085cb` | The app exits if any of the three variables is missing, in every environment. No default credentials anywhere. |
-| B06 | fixed | `8b0a836` | Tested: editing "Active Members" in the admin changes the homepage counter. |
-| B07 | fixed | `f28360d` | Validation, 5 messages per 10 min per IP, honeypot. |
-| B08 | fixed | `f28360d` | From and Reply-To are built as address objects. |
-| B09 | partly fixed | `8a3e63c` | Partial failures are now reported. Moving sends to a background job is listed under improvements. |
-| B10 | fixed | `a771429` | The edit action is disabled for BulkEmail. |
-| B11 | fixed | `c40172f` | Stripped from every EmailConfig response; leaving it blank on edit keeps the stored value. |
-| B12 | partly fixed | `d350f1e`, `f28360d` | Cookie flags, `saveUninitialized:false`, `trust proxy`. **Persistent session store still needs a decision (Q6, new dependency).** |
-| B13 | fixed | `d350f1e` | Only the email is stored in the session (verified the password is absent from the admin page source). Timing-safe check; 10 login attempts per 15 min. |
-| B14 | partly fixed | `78a67d2` | Dates display in Nepal time. **The "upcoming" cut-off waits for Q5.** |
-| B15 | needs decision | — | Changes how the site looks. |
-| B16 | fixed | `c68be50` | Tested with a `</script>` payload. |
-| B17 | fixed | `c68be50` | Tested with `javascript:` URLs. |
-| B18 | fixed | `f28360d` | Tested with SMTP unreachable: the message is saved and the visitor gets 200. |
-| B19 | partly fixed | `cc2d686` | One client and a shutdown hook. **`pgbouncer=true` / `directUrl` waits for Q5 in the audit list (schema and env change).** |
+| B01 | **purged locally, not pushed** | history rewrite | `init.db` and `index - Copy - Copy.html` removed from the repo and all history, plus the old `seed_exec.js` version. Waiting for your go-ahead to force-push after the Gmail password is revoked. |
+| B02 | fixed | `7090c3a` | Tested: creating an event emails each opted-in member once. Editing doesn't email, and neither does an invalid event. |
+| B03 | fixed | `24aa2a5` | One message per member. |
+| B04 | fixed | `274a24c`, `24aa2a5` | `mailer.js` is the one place that sends email: `EmailConfig` first, then env vars as a fallback. Test switches `EMAIL_TRANSPORT=json` and `EMAIL_REDIRECT_TO`. |
+| B05 | fixed | `9c1e1a0` | The app exits if any of the three variables is missing, in every environment. No default credentials anywhere. |
+| B06 | fixed | `93a1ff2` | Tested: editing "Active Members" in the admin changes the homepage counter. |
+| B07 | fixed | `9a31697` | Validation, 5 messages per 10 min per IP, honeypot. |
+| B08 | fixed | `9a31697` | From and Reply-To are built as address objects. |
+| B09 | partly fixed | `274a24c` | Partial failures are now reported. Moving sends to a background job is listed under improvements. |
+| B10 | fixed | `a1d779e` | The edit action is disabled for BulkEmail. |
+| B11 | fixed | `eff7cc7` | Stripped from every EmailConfig response; leaving it blank on edit keeps the stored value. |
+| B12 | fixed | `b0c388b`, `9a31697`, `2f7ff8f` | Cookie flags, `trust proxy`, and a Postgres session store in its own `session_store` schema (survives restarts; untouched by `prisma db push`). |
+| B13 | fixed | `b0c388b` | Only the email is stored in the session (verified the password is absent from the admin page source). Timing-safe check; 10 login attempts per 15 min. |
+| B14 | fixed | `0dd5441`, `a3001b5` | Dates shown in Nepal time; events stay listed until the end of their day in Asia/Kathmandu. |
+| B15 | open | — | Broken `via.placeholder.com` image for board members without a photo. Not in scope of your answers; still needs a decision. |
+| B16 | fixed | `623196d` | Tested with a `</script>` payload. |
+| B17 | fixed | `623196d` | Tested with `javascript:` URLs. |
+| B18 | fixed | `9a31697` | Tested with SMTP unreachable: the message is saved and the visitor gets 200. |
+| B19 | partly fixed | `3c734fe` | One client and a shutdown hook. **Neon `pgbouncer=true` + `directUrl`: diff prepared, waiting for your OK to apply** (see below). |
 | B20 | open (cleanup) | — | Harmless on Postgres. |
-| B21 | fixed | `8a3e63c`, `e4e1d33` | |
-| B22 | fixed | `cc2d686` | |
-| B23 | needs decision | — | Using the hero image field changes how the site looks (Q4). |
-| B24 | needs decision | — | Q4 |
-| B25 | needs decision | — | Q4 |
-| B26 | needs decision | — | Q4 |
+| B21 | fixed | `274a24c`, `24aa2a5` | |
+| B22 | fixed | `3c734fe` | |
+| B23 | open | — | Hero image still hard-coded (not in the Q4 list). |
+| B24 | fixed | `51550b6` | Gallery colour and flip from the admin; fall back per slot. **Note:** the old seed data has all three cards set to `cranberry` / `right` (the schema default), so if live data matches, cards 2 and 3 will change from gold/left and blue/up to cranberry/right until an admin edits them. |
+| B25 | fixed (logos) | `ea26afd` | Logos from `logoUrl` with fallback. `isActive` is still not used, and the `[INT2_ID]`/`[INT2_DATE]` placeholders remain. |
+| B26 | fixed | `d72aeeb` | All testimonials rotate in the same card. There is no `isActive` field on Testimonial, so all are shown (adding the field is a schema change: Q10). |
 | B27 | needs decision | — | Changes who appears on the site. |
-| B28 | fixed | `8b0a836` | |
+| B28 | fixed | `93a1ff2` | |
 | B29 | open (low) | — | |
 | B30 | needs decision | — | Text change on the live site. |
-| B31 | fixed | `3424a37` | |
-| B32 | fixed | `3424a37` | No CSP yet. |
-| extract_members.js | made safe | `20b764b` | Refuses to run without `--yes-delete-all-members`. Still listed for deletion. |
+| B31 | fixed | `89935d6` | |
+| B32 | fixed | `89935d6` | No CSP yet. |
+| Q2 contact details | fixed | `50de7be` | Board cards show only the club email; members' personal email and phone are no longer loaded by the public page. |
+| Q4 stat icons | fixed | `05b78e6` | iconSvg (sanitised), iconBg, iconColor, plusColor with fallbacks. |
+| Redirect guard | added | `d8fc1d8` | `EMAIL_REDIRECT_TO` sends everything only to that address; real sends from non-production need it. Verified with the stub on all four paths. |
+| extract_members.js | made safe | `f122605` | Refuses to run without `--yes-delete-all-members`. Still listed for deletion. |
 
 ## Git history scan (all 36 commits, every version of every file)
 
@@ -159,38 +168,101 @@ Values were not printed. The scan looked for Postgres/Neon URLs with credentials
 | File | Blob | In commits | What | Action |
 |---|---|---|---|---|
 | `init.db` | `e121e7f` | `9d5c3ff` through `df67bdb` (17 commits, including `origin/main`) | **Gmail app password** (EmailConfig), 22 member emails, 4 phone numbers | Rotate the password; purge |
-| `seed_exec.js` | `ef3e6c8` | every commit up to `20b764b` | 4 member emails and 4 phone numbers | Purge (current version is clean since `7d34a2a`) |
+| `seed_exec.js` | `ef3e6c8` | every commit up to `f122605` | 4 member emails and 4 phone numbers | Purge (current version is clean since `a9ea599`) |
 | `index - Copy - Copy.html` | `988441c` | every commit | 4 member phone numbers in `tel:` links and 3 member Gmail addresses | Purge (dead file) |
-| `server.js` | 4 old versions | `37a163c` through `04fec3b` | Default `password123` admin password and the cookie secret fallback | Not real secrets, but they were **the live fallbacks**: make sure Render never used them (Q1). Removed in `3a085cb`. |
+| `server.js` | 4 old versions | `37a163c` through `4760a21` | Default `password123` admin password and the cookie secret fallback | Not real secrets, but they were **the live fallbacks**: make sure Render never used them (Q1). Removed in `9c1e1a0`. |
 
 **Not found anywhere in history:** a `DATABASE_URL` or Neon credentials (README has only the placeholder `user:password@hostname`), a real `COOKIE_PASSWORD` or `ADMIN_PASSWORD`, any other app password, `.env` files. The other matches are harmless: the club's public email `rotaractkipu@gmail.com`, the placeholder `yourclub@gmail.com`, and digit runs inside Cloudinary image URLs (in `seed.js` and `views/index.ejs`).
 
-## History purge plan (prepared, NOT run, NOT pushed)
+## History purge: done locally on 2026-12-15, NOT pushed
 
-The purge removes only the three sensitive **file versions** (blob IDs), not whole paths, so the cleaned `seed_exec.js` survives:
+- **Backup:** full mirror of the repo as it was before the rewrite, with all refs (`main`, `fix/bug-audit`, `origin/main`): `D:\Projects\rotaract_kiritipur_admin-backup-2026-12-15.git`. **It still contains the leaked password and member data.** Keep it private, and delete it once the force-push is confirmed good.
+- **What was removed** (`git filter-repo --strip-blobs-with-ids`, every version of each):
+  - `index - Copy - Copy.html` (blob `988441c`)
+  - `init.db` (blob `e121e7f`)
+  - the old `seed_exec.js` with personal data (blob `ef3e6c8`; the clean current version is kept)
+- **Result:** 0 sensitive blobs left. `9d5c3ff "Force add init.db"` became empty and was dropped. Every commit hash changed:
+  - `main`: `df67bdb` → `2c0acac`
+  - `fix/bug-audit` now starts after `2c0acac`.
+  - A full history rescan finds only the harmless matches (the club's public email, placeholders, digits in Cloudinary URLs).
+- `init.db` and `index - Copy - Copy.html` are gone from the working folder too. `extract_members.js` read the HTML file, so it can no longer run (it was already disabled and listed for deletion).
+- `filter-repo` removed the `origin` remote, and I re-added its URL. **Don't `git pull` or `git fetch` before the force-push**, because a fetch brings the old history back into `origin/*` locally. (The force-push still replaces it on GitHub; it just makes the local cleanup messier.)
+
+### Force-push (only after you confirm the old Gmail app password is revoked)
 
 ```
-988441c6a98a7d9d3abc89f1745a21c75edc5fb2   index - Copy - Copy.html (only version)
-e121e7fe5451c73990d8e0ad370c751c1b0db4e4   init.db (only version)
-ef3e6c8ff1486d66f4f890391bda7d9f435e1788   seed_exec.js (old version with personal data)
+git push --force origin main
+git push --force origin fix/bug-audit     # or merge it into main first, then push main only
+git push --force --tags origin            # there are no tags today; harmless
 ```
 
-Dry run on a throwaway clone (`git filter-repo --strip-blobs-with-ids`):
+Then check on GitHub that `main` shows `2c0acac` (or your merge commit).
 
-- **Every commit hash changes**: 36 commits become 35. `9d5c3ff "Force add init.db"` becomes empty and is dropped.
-- Afterwards none of the three blobs exist anywhere. A rescan finds only the harmless matches listed above.
-- In the current tree, `init.db` and `index - Copy - Copy.html` **disappear** (this counts as deleting files, so I need your OK). `seed_exec.js` stays in its new form.
-- Rewritten refs: `main` and `fix/bug-audit`. Every clone, fork and open PR keeps the old history.
+### Instructions for anyone else who has cloned the repo
 
-Steps once you approve, in order:
+Send this to everyone with a clone, fork or Render-connected copy:
 
-1. Make sure the Gmail app password has been revoked (this matters more than the purge).
-2. Merge or rebase so `fix/bug-audit` and `main` are where you want them.
-3. `git clone --mirror` a fresh backup, then run `git filter-repo --strip-blobs-with-ids purge-blobs.txt` on a fresh clone.
-4. Run the scan again and confirm 0 sensitive blobs.
-5. `git push --force --all` and `git push --force --tags` (**only when you say so**).
-6. On GitHub: ask GitHub Support to remove cached views and PR refs, because the old commits stay reachable by hash until they do. Anyone with a clone must re-clone.
-7. Render redeploys from the rewritten `main` automatically. Nothing else needs to change there.
+1. **Don't push** from an old clone: it would put the purged files back.
+2. Easiest: delete the old folder and clone again: `git clone https://github.com/satish051/rackirtipur.git`.
+3. If they have unpushed work to keep:
+   ```
+   git fetch origin
+   git branch backup-my-work            # keep their commits safe
+   git reset --hard origin/main          # move onto the new history
+   git cherry-pick <their own commits>   # re-apply only their commits, never the old ones
+   git reflog expire --expire=now --all && git gc --prune=now --aggressive
+   ```
+4. They should delete any local `init.db`, `index - Copy - Copy.html` and old `seed_exec.js` copies outside git.
+5. Forks on GitHub keep the old history: ask the owners to delete and re-fork, or to contact GitHub.
+
+### Asking GitHub Support to purge cached data
+
+A force-push doesn't remove old commits from GitHub straight away. They stay reachable by hash (for example `github.com/satish051/rackirtipur/commit/9d5c3ff…`) and can appear in cached views, pull request refs and forks. After the force-push:
+
+1. Open https://support.github.com/contact and choose the option for removing sensitive data.
+2. Say: "I rewrote history to remove sensitive data from `satish051/rackirtipur` (a leaked app password and personal data). Please remove cached views and dereference these old commits: `9d5c3ff` (and its descendants up to the old `main` `df67bdb`). The files were `init.db`, `index - Copy - Copy.html` and an old version of `seed_exec.js`."
+3. List any pull requests that touched those commits; GitHub has to remove their refs.
+4. Revoking the password is still the real fix. The purge only stops new copies from spreading.
+
+## Neon pooled URL + directUrl: diff prepared, NOT applied
+
+Proposed change to `prisma/schema.prisma` (validated with `prisma validate`; `prisma db push` through it worked against the local test DB):
+
+```diff
+ datasource db {
+-  provider = "postgresql"
+-  url      = env("DATABASE_URL")
++  provider  = "postgresql"
++  // Pooled Neon URL (host contains "-pooler") with ?pgbouncer=true: used by the app at runtime.
++  url       = env("DATABASE_URL")
++  // Direct (unpooled) Neon URL: used only by the Prisma CLI (db push, migrate, introspection).
++  directUrl = env("DIRECT_URL")
+ }
+```
+
+No tables or columns change and nothing in the database changes; this only tells Prisma which URL to use for what. Once you approve, I'll apply it, check that the app starts both with and without `DIRECT_URL` set (only the CLI should need it), and commit.
+
+## Deploy checklist (Render)
+
+Set these **before** deploying this branch. Without the first three the app refuses to start.
+
+| Variable | Required | Value |
+|---|---|---|
+| `ADMIN_EMAIL` | **yes** | Admin login email |
+| `ADMIN_PASSWORD` | **yes** | Long, unique admin password |
+| `COOKIE_PASSWORD` | **yes** | Random secret, 32+ characters (signs the session cookie) |
+| `NODE_ENV` | **yes** | `production` (Secure cookie, AdminJS production bundle, allows real email without a redirect) |
+| `DATABASE_URL` | **yes** | Neon **pooled** URL (`...-pooler...`), with `?sslmode=require&pgbouncer=true` once the schema change is applied |
+| `DIRECT_URL` | yes, once the schema change is applied | Neon **direct** (non-pooler) URL, `?sslmode=require`. Needed by `prisma db push`/`migrate` |
+| `EMAIL_REDIRECT_TO` | **no: leave unset on the live site** | Only for staging or testing: every email then goes only to this address |
+| `EMAIL_TRANSPORT` | **no: leave unset on the live site** | `json` builds emails without sending them (testing only) |
+| `GMAIL_USER` / `GMAIL_PASS` | optional | Only a fallback if no Email Config row exists in the admin. Normally leave unset |
+| `PORT` | set by Render | — |
+
+Other deploy notes:
+- The build must run `npm install` (installs `connect-pg-simple` and `pg`). The session table is created automatically on first start in the `session_store` schema. No migration step is needed for it.
+- After deploying, enter the **new** Gmail app password in Admin → Settings → Email Config and press **Send Test Email**.
+- `public/css/tailwind.css` is committed and up to date. Run `npm run build:css` after any future template change.
 
 ## What you need to do by hand
 
