@@ -59,7 +59,7 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
           "alternateName": ["RAC Kirtipur", "Rotaract Club Kirtipur"],
           "url": "https://rackirtipur.onrender.com/",
           "logo": "https://rackirtipur.onrender.com/logo.png",
-          "image": <%- JSON.stringify(optimizeCloudinaryImage(heroImageUrl, 1200, 'f_jpg')) %>,
+          "image": <%- jsonForScript(optimizeCloudinaryImage(heroImageUrl, 1200, 'f_jpg')) %>,
           "description": "RAC Kirtipur is the Rotaract Club of Kirtipur, Nepal, empowering young people through community service, leadership development, fellowship, and cultural heritage initiatives.",
           "foundingDate": "2020-07-01",
           "slogan": "Fellowship Through Service. Impact Through Unity.",
@@ -151,7 +151,7 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
           },
           "primaryImageOfPage": {
             "@type": "ImageObject",
-            "url": <%- JSON.stringify(optimizeCloudinaryImage(heroImageUrl, 1200, 'f_jpg')) %>,
+            "url": <%- jsonForScript(optimizeCloudinaryImage(heroImageUrl, 1200, 'f_jpg')) %>,
             "caption": "Rotaract Club of Kirtipur members in Kirtipur, Nepal"
           },
           "keywords": [
@@ -521,7 +521,7 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
                                         <span class="truncate"><%= event.location || 'TBD' %></span>
                                     </div>
                                     <% if (event.rsvpLink) { %>
-                                        <a href="<%= event.rsvpLink %>" target="_blank" rel="noopener noreferrer" class="ml-4 bg-rota-cranberry text-white px-4 py-1.5 rounded-full text-xs font-bold hover:bg-rose-700 transition-colors shrink-0 shadow-md">RSVP</a>
+                                        <a href="<%= safeUrl(event.rsvpLink) %>" target="_blank" rel="noopener noreferrer" class="ml-4 bg-rota-cranberry text-white px-4 py-1.5 rounded-full text-xs font-bold hover:bg-rose-700 transition-colors shrink-0 shadow-md">RSVP</a>
                                     <% } %>
                                 </div>
                             </div>
@@ -938,7 +938,7 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
                             </div>
 
                             <div class="mt-6 pt-4 border-t border-gray-800">
-                                <a href="<%= familyClubs.find(c => c.type === 'sister')?.link || 'https://www.rotaractcluboftu.com/' %>" target="_blank" onclick="event.stopPropagation()" class="inline-flex items-center text-sm font-semibold text-rota-gold hover:text-white transition-colors group/link">
+                                <a href="<%= safeUrl(familyClubs.find(c => c.type === 'sister')?.link, 'https://www.rotaractcluboftu.com/') %>" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-flex items-center text-sm font-semibold text-rota-gold hover:text-white transition-colors group/link">
                                     Visit Partner Platform 
                                     <svg class="w-4 h-4 ml-1.5 transform group-hover/link:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
                                 </a>
@@ -1291,28 +1291,28 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
                     <% const sc = (clubInfo) ? clubInfo : { facebookUrl: 'https://www.facebook.com/rotaractkirtipur', instagramUrl: 'https://www.instagram.com/rotaract_kirtipur/', tiktokUrl: 'https://www.tiktok.com/@rac.kirtipur', linkedinUrl: 'https://www.linkedin.com/company/rotaract-club-of-kirtipur/' }; %>
                     
                     <% if (sc.facebookUrl) { %>
-                    <a href="<%= sc.facebookUrl %>" target="_blank" class="group w-11 h-11 flex items-center justify-center rounded-full bg-gray-800 border border-gray-700 text-gray-400 hover:text-white hover:bg-rota-cranberry hover:border-rota-cranberry shadow-lg hover:shadow-[0_0_15px_rgba(217,27,92,0.6)] transition-all duration-300 hover:-translate-y-1.5">
+                    <a href="<%= safeUrl(sc.facebookUrl) %>" target="_blank" rel="noopener noreferrer" class="group w-11 h-11 flex items-center justify-center rounded-full bg-gray-800 border border-gray-700 text-gray-400 hover:text-white hover:bg-rota-cranberry hover:border-rota-cranberry shadow-lg hover:shadow-[0_0_15px_rgba(217,27,92,0.6)] transition-all duration-300 hover:-translate-y-1.5">
                         <span class="sr-only">Facebook</span>
                         <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" clip-rule="evenodd" /></svg>
                     </a>
                     <% } %>
                     
                     <% if (sc.instagramUrl) { %>
-                    <a href="<%= sc.instagramUrl %>" target="_blank" class="group w-11 h-11 flex items-center justify-center rounded-full bg-gray-800 border border-gray-700 text-gray-400 hover:text-white hover:bg-rota-cranberry hover:border-rota-cranberry shadow-lg hover:shadow-[0_0_15px_rgba(217,27,92,0.6)] transition-all duration-300 hover:-translate-y-1.5">
+                    <a href="<%= safeUrl(sc.instagramUrl) %>" target="_blank" rel="noopener noreferrer" class="group w-11 h-11 flex items-center justify-center rounded-full bg-gray-800 border border-gray-700 text-gray-400 hover:text-white hover:bg-rota-cranberry hover:border-rota-cranberry shadow-lg hover:shadow-[0_0_15px_rgba(217,27,92,0.6)] transition-all duration-300 hover:-translate-y-1.5">
                         <span class="sr-only">Instagram</span>
                         <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12.315 2c2.43 0 2.784.013 3.808.06 1.064.049 1.791.218 2.427.465a4.902 4.902 0 011.772 1.153 4.902 4.902 0 011.153 1.772c.247.636.416 1.363.465 2.427.048 1.067.06 1.407.06 4.123v.08c0 2.643-.012 2.987-.06 4.043-.049 1.064-.218 1.791-.465 2.427a4.902 4.902 0 01-1.153 1.772 4.902 4.902 0 01-1.772 1.153c-.636.247-1.363.416-2.427.465-1.067.048-1.407.06-4.123.06h-.08c-2.643 0-2.987-.012-4.043-.06-1.064-.049-1.791-.218-2.427-.465a4.902 4.902 0 01-1.772-1.153 4.902 4.902 0 01-1.153-1.772c-.247-.636-.416-1.363-.465-2.427-.047-1.024-.06-1.379-.06-3.808v-.63c0-2.43.013-2.784.06-3.808.049-1.064.218-1.791.465-2.427a4.902 4.902 0 011.153-1.772A4.902 4.902 0 015.45 2.525c.636-.247 1.363-.416 2.427-.465C8.901 2.013 9.256 2 11.685 2h.63zm-.081 1.802h-.468c-2.456 0-2.784.011-3.807.058-.975.045-1.504.207-1.857.344-.467.182-.8.398-1.15.748-.35.35-.566.683-.748 1.15-.137.353-.3.882-.344 1.857-.047 1.023-.058 1.351-.058 3.807v.468c0 2.456.011 2.784.058 3.807.045.975.207 1.504.344 1.857.182.466.399.8.748 1.15.35.35.683.566 1.15.748.353.137.882.3 1.857.344 1.054.048 1.37.058 4.041.058h.08c2.597 0 2.917-.01 3.96-.058.976-.045 1.505-.207 1.858-.344.466-.182.8-.398 1.15-.748.35-.35.566-.683.748-1.15.137-.353.3-.882.344-1.857.048-1.055.058-1.37.058-4.041v-.08c0-2.597-.01-2.917-.058-3.96-.045-.976-.207-1.505-.344-1.858a3.097 3.097 0 00-.748-1.15 3.098 3.098 0 00-1.15-.748c-.353-.137-.882-.3-1.857-.344-1.023-.047-1.351-.058-3.807-.058zM12 6.865a5.135 5.135 0 110 10.27 5.135 5.135 0 010-10.27zm0 1.802a3.333 3.333 0 100 6.666 3.333 3.333 0 000-6.666zm5.338-3.205a1.2 1.2 0 110 2.4 1.2 1.2 0 010-2.4z" clip-rule="evenodd" /></svg>
                     </a>
                     <% } %>
 
                     <% if (sc.tiktokUrl) { %>
-                    <a href="<%= sc.tiktokUrl %>" target="_blank" class="group w-11 h-11 flex items-center justify-center rounded-full bg-gray-800 border border-gray-700 text-gray-400 hover:text-white hover:bg-rota-cranberry hover:border-rota-cranberry shadow-lg hover:shadow-[0_0_15px_rgba(217,27,92,0.6)] transition-all duration-300 hover:-translate-y-1.5">
+                    <a href="<%= safeUrl(sc.tiktokUrl) %>" target="_blank" rel="noopener noreferrer" class="group w-11 h-11 flex items-center justify-center rounded-full bg-gray-800 border border-gray-700 text-gray-400 hover:text-white hover:bg-rota-cranberry hover:border-rota-cranberry shadow-lg hover:shadow-[0_0_15px_rgba(217,27,92,0.6)] transition-all duration-300 hover:-translate-y-1.5">
                         <span class="sr-only">TikTok</span>
                         <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 2.26-1.17 4.46-2.91 5.86-1.92 1.53-4.52 1.95-6.84 1.34-2.67-.71-4.82-2.89-5.46-5.59-.5-2.12-.13-4.43 1.05-6.26 1.18-1.84 3.19-3.08 5.35-3.41.22-.03.44-.06.66-.07v4.11c-1.16.14-2.28.79-3.04 1.68-.86 1-1.22 2.38-1 3.7.2 1.25.99 2.43 2.1 3.1 1.26.76 2.91.86 4.25.29 1.14-.49 1.99-1.5 2.27-2.73.13-.57.17-1.15.17-1.73V.02z" /></svg>
                     </a>
                     <% } %>
 
                     <% if (sc.linkedinUrl) { %>
-                    <a href="<%= sc.linkedinUrl %>" target="_blank" class="group w-11 h-11 flex items-center justify-center rounded-full bg-gray-800 border border-gray-700 text-gray-400 hover:text-white hover:bg-rota-cranberry hover:border-rota-cranberry shadow-lg hover:shadow-[0_0_15px_rgba(217,27,92,0.6)] transition-all duration-300 hover:-translate-y-1.5">
+                    <a href="<%= safeUrl(sc.linkedinUrl) %>" target="_blank" rel="noopener noreferrer" class="group w-11 h-11 flex items-center justify-center rounded-full bg-gray-800 border border-gray-700 text-gray-400 hover:text-white hover:bg-rota-cranberry hover:border-rota-cranberry shadow-lg hover:shadow-[0_0_15px_rgba(217,27,92,0.6)] transition-all duration-300 hover:-translate-y-1.5">
                         <span class="sr-only">LinkedIn</span>
                         <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z" clip-rule="evenodd" /></svg>
                     </a>
@@ -1705,44 +1705,44 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
     <script>
         const clubData = {
             'parent': {
-                title: <%- JSON.stringify(familyClubs.find(c => c.type === 'parent')?.name || 'Rotary Club of Kirtipur') %>,
-                badge: <%- JSON.stringify(familyClubs.find(c => c.type === 'parent')?.modalBadge || 'Tier 1   Sponsor Club') %>,
+                title: <%- jsonForScript(familyClubs.find(c => c.type === 'parent')?.name || 'Rotary Club of Kirtipur') %>,
+                badge: <%- jsonForScript(familyClubs.find(c => c.type === 'parent')?.modalBadge || 'Tier 1   Sponsor Club') %>,
                 color: 'blue',
-                desc: <%- JSON.stringify(familyClubs.find(c => c.type === 'parent')?.modalDescription || 'The guiding force...') %>,
-                date: <%- JSON.stringify(familyClubs.find(c => c.type === 'parent')?.charterDate || 'July 4 2020') %>,
-                focus: <%- JSON.stringify(familyClubs.find(c => c.type === 'parent')?.modalFocus || 'Global Grants & Infrastructure') %>
+                desc: <%- jsonForScript(familyClubs.find(c => c.type === 'parent')?.modalDescription || 'The guiding force...') %>,
+                date: <%- jsonForScript(familyClubs.find(c => c.type === 'parent')?.charterDate || 'July 4 2020') %>,
+                focus: <%- jsonForScript(familyClubs.find(c => c.type === 'parent')?.modalFocus || 'Global Grants & Infrastructure') %>
             },
             'us': {
-                title: <%- JSON.stringify(familyClubs.find(c => c.type === 'us')?.name || 'Rotaract Club of Kirtipur') %>,
-                badge: <%- JSON.stringify(familyClubs.find(c => c.type === 'us')?.modalBadge || 'Primary Node') %>,
+                title: <%- jsonForScript(familyClubs.find(c => c.type === 'us')?.name || 'Rotaract Club of Kirtipur') %>,
+                badge: <%- jsonForScript(familyClubs.find(c => c.type === 'us')?.modalBadge || 'Primary Node') %>,
                 color: 'cranberry',
-                desc: <%- JSON.stringify(familyClubs.find(c => c.type === 'us')?.modalDescription || 'That is us! Chartered in the heart...') %>,
-                date: <%- JSON.stringify(familyClubs.find(c => c.type === 'us')?.charterDate || 'July 1, 2020') %>,
-                focus: <%- JSON.stringify(familyClubs.find(c => c.type === 'us')?.modalFocus || 'Youth Empowerment & Heritage') %>
+                desc: <%- jsonForScript(familyClubs.find(c => c.type === 'us')?.modalDescription || 'That is us! Chartered in the heart...') %>,
+                date: <%- jsonForScript(familyClubs.find(c => c.type === 'us')?.charterDate || 'July 1, 2020') %>,
+                focus: <%- jsonForScript(familyClubs.find(c => c.type === 'us')?.modalFocus || 'Youth Empowerment & Heritage') %>
             },
             'sister': {
-                title: <%- JSON.stringify(familyClubs.find(c => c.type === 'sister')?.name || 'Rotaract Club of Tribhuvan University (TU)') %>,
-                badge: <%- JSON.stringify(familyClubs.find(c => c.type === 'sister')?.modalBadge || 'Sister Club') %>,
+                title: <%- jsonForScript(familyClubs.find(c => c.type === 'sister')?.name || 'Rotaract Club of Tribhuvan University (TU)') %>,
+                badge: <%- jsonForScript(familyClubs.find(c => c.type === 'sister')?.modalBadge || 'Sister Club') %>,
                 color: 'gold',
-                desc: <%- JSON.stringify(familyClubs.find(c => c.type === 'sister')?.modalDescription || 'Based within the prestigious...') %>,
-                date: <%- JSON.stringify(familyClubs.find(c => c.type === 'sister')?.charterDate || '29 August 2023') %>,
-                focus: <%- JSON.stringify(familyClubs.find(c => c.type === 'sister')?.modalFocus || 'Professional & Academic Growth') %>
+                desc: <%- jsonForScript(familyClubs.find(c => c.type === 'sister')?.modalDescription || 'Based within the prestigious...') %>,
+                date: <%- jsonForScript(familyClubs.find(c => c.type === 'sister')?.charterDate || '29 August 2023') %>,
+                focus: <%- jsonForScript(familyClubs.find(c => c.type === 'sister')?.modalFocus || 'Professional & Academic Growth') %>
             },
             'interact1': {
-                title: <%- JSON.stringify(familyClubs.find(c => c.type === 'interact1')?.name || 'Interact Club of Creative Academy') %>,
-                badge: <%- JSON.stringify(familyClubs.find(c => c.type === 'interact1')?.modalBadge || 'Active Partner') %>,
+                title: <%- jsonForScript(familyClubs.find(c => c.type === 'interact1')?.name || 'Interact Club of Creative Academy') %>,
+                badge: <%- jsonForScript(familyClubs.find(c => c.type === 'interact1')?.modalBadge || 'Active Partner') %>,
                 color: 'cyan',
-                desc: <%- JSON.stringify(familyClubs.find(c => c.type === 'interact1')?.modalDescription || 'Our first sponsored Interact Club...') %>,
-                date: <%- JSON.stringify(familyClubs.find(c => c.type === 'interact1')?.charterDate || 'August 14 2023') %>,
-                focus: <%- JSON.stringify(familyClubs.find(c => c.type === 'interact1')?.modalFocus || 'Early Leadership & Green Initiatives') %>
+                desc: <%- jsonForScript(familyClubs.find(c => c.type === 'interact1')?.modalDescription || 'Our first sponsored Interact Club...') %>,
+                date: <%- jsonForScript(familyClubs.find(c => c.type === 'interact1')?.charterDate || 'August 14 2023') %>,
+                focus: <%- jsonForScript(familyClubs.find(c => c.type === 'interact1')?.modalFocus || 'Early Leadership & Green Initiatives') %>
             },
             'interact2': {
-                title: <%- JSON.stringify(familyClubs.find(c => c.type === 'interact2')?.name || 'Interact Club of Kirtipur Secondary School') %>,
-                badge: <%- JSON.stringify(familyClubs.find(c => c.type === 'interact2')?.modalBadge || 'Dormant Chapter') %>,
+                title: <%- jsonForScript(familyClubs.find(c => c.type === 'interact2')?.name || 'Interact Club of Kirtipur Secondary School') %>,
+                badge: <%- jsonForScript(familyClubs.find(c => c.type === 'interact2')?.modalBadge || 'Dormant Chapter') %>,
                 color: 'gray',
-                desc: <%- JSON.stringify(familyClubs.find(c => c.type === 'interact2')?.modalDescription || 'Previously one of our most active...') %>,
-                date: <%- JSON.stringify(familyClubs.find(c => c.type === 'interact2')?.charterDate || '[INT2_DATE]') %>,
-                focus: <%- JSON.stringify(familyClubs.find(c => c.type === 'interact2')?.modalFocus || 'Pending Revival') %>
+                desc: <%- jsonForScript(familyClubs.find(c => c.type === 'interact2')?.modalDescription || 'Previously one of our most active...') %>,
+                date: <%- jsonForScript(familyClubs.find(c => c.type === 'interact2')?.charterDate || '[INT2_DATE]') %>,
+                focus: <%- jsonForScript(familyClubs.find(c => c.type === 'interact2')?.modalFocus || 'Pending Revival') %>
             }
         };
 
@@ -1881,7 +1881,7 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
 
 
     <script>
-        const welcomeImages = <%- JSON.stringify(notices.map(n => optimizeCloudinaryImage(n.imageUrl, 1200))) %>;
+        const welcomeImages = <%- jsonForScript(notices.map(n => optimizeCloudinaryImage(n.imageUrl, 1200))) %>;
 
         let currentWelcomeIndex = 0;
 
