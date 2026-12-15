@@ -11,6 +11,7 @@ import { prisma } from './prisma.js';
 import { notifyMembersOfNewEvent } from './notifier.js';
 import { getMailer } from './mailer.js';
 import { createRateLimiter } from './rateLimit.js';
+import { createSessionStore } from './sessionStore.js';
 
 // Admin credentials and the session secret must come from the environment.
 // There are deliberately no fallbacks: a missing value stops the app.
@@ -350,6 +351,8 @@ const Components = {
   const sha256 = (value) => crypto.createHash('sha256').update(String(value ?? '')).digest();
   const safeEqual = (a, b) => crypto.timingSafeEqual(sha256(a), sha256(b));
 
+  const sessionStore = await createSessionStore();
+
   const adminRouter = AdminJSExpress.buildAuthenticatedRouter(admin, {
     authenticate: async (email, password) => {
       const emailOk = safeEqual(email, process.env.ADMIN_EMAIL);
@@ -363,6 +366,7 @@ const Components = {
     cookieName: 'adminjs',
     cookiePassword: process.env.COOKIE_PASSWORD,
   }, null, {
+    store: sessionStore.store,
     resave: false,
     saveUninitialized: false,
     secret: process.env.COOKIE_PASSWORD,
@@ -370,6 +374,7 @@ const Components = {
       httpOnly: true,
       sameSite: 'lax',
       secure: process.env.NODE_ENV === 'production',
+      maxAge: 12 * 60 * 60 * 1000, // admin sessions last 12 hours
     },
   });
 
@@ -519,6 +524,7 @@ const Components = {
   const shutdown = (signal) => {
     console.log(`${signal} received, shutting down.`);
     server.close(async () => {
+      await sessionStore.close();
       await prisma.$disconnect().catch(() => {});
       process.exit(0);
     });
