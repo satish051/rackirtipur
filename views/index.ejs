@@ -15,6 +15,23 @@ const statValue = (key, fallback) => {
     const digits = found ? String(found.value).replace(/[^0-9]/g, '') : '';
     return digits || fallback;
 };
+// A field of the stat with this key, or the fallback when it is missing or empty.
+const statField = (key, field, fallback) => {
+    const found = (stats || []).find(s => statKey(s.key) === key);
+    const value = found && typeof found[field] === 'string' ? found[field].trim() : '';
+    return value || fallback;
+};
+// Tailwind class list from the admin. Only plain class tokens are allowed, and a class
+// only renders if it also appears in this template (Tailwind is compiled from views/).
+const classList = (value, fallback) => /^[\w:\/\-\[\].#%]+( [\w:\/\-\[\].#%]+)*$/.test(String(value || '').trim()) ? String(value).trim() : fallback;
+// Admin-provided inline SVG icon, accepted only if it is a plain <svg> with no scripts,
+// event handlers, links or embedded HTML. Anything else falls back to the default icon.
+const safeSvg = (svg) => {
+    const v = String(svg || '').trim();
+    if (!/^<svg[\s>][\s\S]*<\/svg>$/i.test(v)) return null;
+    if (/<script|<foreignObject|<iframe|<object|<embed|<use|<image|\bon\w+\s*=|javascript:|href\s*=|xlink:/i.test(v)) return null;
+    return v;
+};
 // JSON that cannot close the surrounding <script> tag.
 const jsonForScript = (value) => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 // Public contact address for the club (members' personal details are never shown).
@@ -440,24 +457,24 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
                     const statHours = statValue('volunteer_hours', '25000');
                 %>
                 <div class="group bg-white p-8 rounded-3xl shadow-lg hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border border-gray-100">
-                    <div class="w-14 h-14 mx-auto bg-rota-cranberry/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
-                        <svg class="w-7 h-7 text-rota-cranberry" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
+                    <div class="w-14 h-14 mx-auto <%= classList(statField('projects_completed', 'iconBg'), 'bg-rota-cranberry/10') %> <%= classList(statField('projects_completed', 'iconColor'), 'text-rota-cranberry') %> rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
+                        <% const icon_projects_completed = safeSvg(statField('projects_completed', 'iconSvg', '')); %><% if (icon_projects_completed) { %><%- icon_projects_completed %><% } else { %><svg class="w-7 h-7 text-rota-cranberry" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg><% } %>
                     </div>
                     <div class="flex justify-center items-baseline mb-2">
                         <span class="font-heading counter-value text-5xl md:text-6xl font-black text-gray-900" data-target="<%= statProjects %>">0</span>
-                        <span class="font-heading text-4xl font-bold text-rota-gold ml-1">+</span>
+                        <span class="font-heading text-4xl font-bold <%= classList(statField('projects_completed', 'plusColor'), 'text-rota-gold') %> ml-1">+</span>
                     </div>
                     <p class="text-gray-500 font-bold uppercase tracking-widest text-xs mt-2">Projects Completed</p>
                 </div>
 
                 <div onclick="openProjectModal('members-modal')" class="group bg-white p-8 rounded-3xl shadow-lg hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border border-gray-100 relative overflow-hidden cursor-pointer">
                     <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-rota-gold to-rota-cranberry"></div>
-                    <div class="w-14 h-14 mx-auto bg-rota-gold/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
-                        <svg class="w-7 h-7 text-rota-gold" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
+                    <div class="w-14 h-14 mx-auto <%= classList(statField('active_members', 'iconBg'), 'bg-rota-gold/10') %> <%= classList(statField('active_members', 'iconColor'), 'text-rota-gold') %> rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
+                        <% const icon_active_members = safeSvg(statField('active_members', 'iconSvg', '')); %><% if (icon_active_members) { %><%- icon_active_members %><% } else { %><svg class="w-7 h-7 text-rota-gold" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg><% } %>
                     </div>
                     <div class="flex justify-center items-baseline mb-2">
                         <span class="font-heading counter-value text-5xl md:text-6xl font-black text-gray-900" data-target="<%= statMembers %>">0</span>
-                        <span class="font-heading text-4xl font-bold text-rota-cranberry ml-1">+</span>
+                        <span class="font-heading text-4xl font-bold <%= classList(statField('active_members', 'plusColor'), 'text-rota-cranberry') %> ml-1">+</span>
                     </div>
                     <p class="text-gray-500 font-bold uppercase tracking-widest text-xs mt-2 group-hover:opacity-0 transition-opacity duration-300">Active Members</p>
                     <div class="absolute bottom-8 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300 w-full">
@@ -466,12 +483,12 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
                 </div>
 
                 <div class="group bg-white p-8 rounded-3xl shadow-lg hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border border-gray-100">
-                    <div class="w-14 h-14 mx-auto bg-rota-cranberry/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
-                        <svg class="w-7 h-7 text-rota-cranberry" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                    <div class="w-14 h-14 mx-auto <%= classList(statField('volunteer_hours', 'iconBg'), 'bg-rota-cranberry/10') %> <%= classList(statField('volunteer_hours', 'iconColor'), 'text-rota-cranberry') %> rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
+                        <% const icon_volunteer_hours = safeSvg(statField('volunteer_hours', 'iconSvg', '')); %><% if (icon_volunteer_hours) { %><%- icon_volunteer_hours %><% } else { %><svg class="w-7 h-7 text-rota-cranberry" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg><% } %>
                     </div>
                     <div class="flex justify-center items-baseline mb-2">
                         <span class="font-heading counter-value text-5xl md:text-6xl font-black text-gray-900" data-target="<%= statHours %>">0</span>
-                        <span class="font-heading text-4xl font-bold text-rota-gold ml-1">+</span>
+                        <span class="font-heading text-4xl font-bold <%= classList(statField('volunteer_hours', 'plusColor'), 'text-rota-gold') %> ml-1">+</span>
                     </div>
                     <p class="text-gray-500 font-bold uppercase tracking-widest text-xs mt-2">Volunteer Hours</p>
                 </div>
