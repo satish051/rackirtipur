@@ -9,6 +9,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from './prisma.js';
 import { notifyMembersOfNewEvent } from './notifier.js';
 import { getMailer } from './mailer.js';
+import { createRateLimiter } from './rateLimit.js';
 
 // Admin credentials and the session secret must come from the environment.
 // There are deliberately no fallbacks: a missing value stops the app.
@@ -29,6 +30,9 @@ const getModelByName = (name) => Prisma.dmmf.datamodel.models.find(m => m.name =
 
 const start = async () => {
   const app = express();
+
+  // Render terminates TLS at its proxy: trust one hop so req.ip and req.secure are right.
+  app.set('trust proxy', 1);
   
   app.set('view engine', 'ejs');
 
@@ -325,15 +329,49 @@ const Components = {
 
   // Main route
   
-  app.post('/api/contact', async (req, res) => {
-      try {
-      const { name, email, message } = req.body;
-      
+  const contactLimiter = createRateLimiter({
+    windowMs: 10 * 60 * 1000,
+    max: 5,
+    message: 'Too many messages from your connection. Please try again in a few minutes.',
+  });
+
+  const EMAIL_RE = /^[^\s@<>",;]+@[^\s@<>",;]+\.[^\s@<>",;]+$/;
+  const LIMITS = { name: 100, email: 254, message: 5000 };
+
+  app.post('/api/contact', contactLimiter, async (req, res) => {
+    const body = req.body || {};
+
+    // Honeypot: a hidden field real visitors never fill in. Pretend success to bots.
+    if (body.website) {
+      return res.status(200).json({ success: true, message: 'Message sent successfully!' });
+    }
+
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    const email = typeof body.email === 'string' ? body.email.trim() : '';
+    const message = typeof body.message === 'string' ? body.message.trim() : '';
+
+    if (!name || !email || !message) {
+      return res.status(400).json({ error: 'Please fill in your name, email and message.' });
+    }
+    if (name.length > LIMITS.name || email.length > LIMITS.email || message.length > LIMITS.message) {
+      return res.status(400).json({ error: 'One of the fields is too long.' });
+    }
+    if (!EMAIL_RE.test(email)) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+
+    try {
       // Save message to database so admin has a permanent inbox
       await prisma.contactMessage.create({
         data: { name, email, message }
       });
+    } catch (error) {
+      console.error('Contact Form Error (saving message):', error);
+      return res.status(500).json({ error: 'Failed to send message.' });
+    }
 
+    // The message is saved. An email problem must not make the visitor resubmit.
+    try {
       const mailer = await getMailer();
 
       if (!mailer) {
@@ -342,18 +380,17 @@ const Components = {
       }
 
       await mailer.send({
-        from: `"${name}" <${mailer.from}>`,
-        replyTo: email,
+        from: { name: `${name} (website)`, address: mailer.from },
+        replyTo: { name, address: email },
         to: mailer.from,
         subject: `New Contact Message from ${name}`,
         text: `You received a new message via the Rotaract Kirtipur website:\n\nName: ${name}\nEmail: ${email}\n\nMessage:\n${message}`,
       });
-
-      res.status(200).json({ success: true, message: 'Message sent successfully!' });
     } catch (error) {
-      console.error('Contact Form Error:', error);
-      res.status(500).json({ error: 'Failed to send message.' });
+      console.error('Contact Form Error (forwarding email; message is saved in the Inbox):', error.message);
     }
+
+    res.status(200).json({ success: true, message: 'Message sent successfully!' });
   });
 
   app.get('/', async (req, res) => {

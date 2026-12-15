@@ -1050,6 +1050,10 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
                         <p class="text-gray-400 mb-8 text-sm md:text-base">Drop us a message if you want to join our next meeting or collaborate on a project.</p>
                         
                         <form id="contactForm" action="/api/contact" method="POST" class="space-y-5">
+                            <!-- Spam trap: hidden from people, bots fill it in -->
+                            <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden;">
+                                <label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+                            </div>
                             
                             <div class="relative group/input">
                                 <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-500 group-focus-within/input:text-rota-cranberry transition-colors">
