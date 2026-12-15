@@ -7,6 +7,18 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
         `$1${format},q_auto,w_${width},c_limit/$2`
     );
 };
+// Stat lookup by name, matching "Projects Completed" and "projects_completed" alike.
+// Returns digits only so the counter animation can parse values like "25,000".
+const statKey = (k) => String(k || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
+const statValue = (key, fallback) => {
+    const found = (stats || []).find(s => statKey(s.key) === key);
+    const digits = found ? String(found.value).replace(/[^0-9]/g, '') : '';
+    return digits || fallback;
+};
+// JSON that cannot close the surrounding <script> tag.
+const jsonForScript = (value) => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+// Only allow web/mail links from admin-entered data (blocks javascript: URLs).
+const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(url || '').trim()) ? String(url).trim() : fallback;
 %>
 <!DOCTYPE html>
 <html lang="en" class="scroll-smooth scroll-pt-20 overscroll-none">
@@ -421,9 +433,9 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
             <div class="grid grid-cols-1 md:grid-cols-3 gap-8 text-center reveal-item delay-200">
                 
                 <% 
-                    const statProjects = (stats && stats.find(s => s.key === 'projects_completed')) ? stats.find(s => s.key === 'projects_completed').value : '215';
-                    const statMembers = (stats && stats.find(s => s.key === 'active_members')) ? stats.find(s => s.key === 'active_members').value : '25';
-                    const statHours = (stats && stats.find(s => s.key === 'volunteer_hours')) ? stats.find(s => s.key === 'volunteer_hours').value : '25000';
+                    const statProjects = statValue('projects_completed', '215');
+                    const statMembers = statValue('active_members', '25');
+                    const statHours = statValue('volunteer_hours', '25000');
                 %>
                 <div class="group bg-white p-8 rounded-3xl shadow-lg hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border border-gray-100">
                     <div class="w-14 h-14 mx-auto bg-rota-cranberry/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
