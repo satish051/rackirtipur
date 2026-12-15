@@ -1,6 +1,8 @@
 # Bug report: Rotaract Club of Kirtipur website and admin CMS
 
-Audit date: 2026-12-15 · Branch: `fix/bug-audit` · Phase 1 (audit only, no fixes yet)
+Audit date: 2026-12-15 · Branch: `fix/bug-audit` (rebased onto `origin/main` `df67bdb`) · Phase 2 in progress
+
+> Line numbers in the findings table refer to the code at audit time. `views/index.ejs` changed upstream (`df67bdb`), so its line numbers have shifted by roughly +80.
 
 ## How the audit was done
 
@@ -105,8 +107,95 @@ The `seed*.js` files are one-off too. `seed_exec.js` updates hard-coded IDs 5/7/
 - Remove the dead scripts listed above.
 - Add a `render.yaml` so the build and start commands are in version control.
 
+## Phase 2 testing setup
+
+- All testing ran against a **local throwaway PostgreSQL 15 cluster** (`rotaract_test` on `localhost:55432`, created in the session scratchpad). It was never run against Neon.
+- `.env.test` (gitignored by `.env.*`) points at it. The test launcher aborts unless `DATABASE_URL` is `@localhost:55432`.
+- Email was stubbed for every test (`EMAIL_TRANSPORT=json`) and no message was sent. All test recipients were `@example.test`. No test email address was provided, so no real send was tried.
+- Checked after the fixes: `/`, admin login, create and edit for every model, marking a contact message as read, the dashboard API, bulk email, the test-email action, event notifications, and the contact form (valid input, invalid input, honeypot, rate limit, header injection, SMTP down).
+
 ## Status
 
-| ID | Status | Commit |
-|---|---|---|
-| all | open: waiting for approval to start Phase 2 | — |
+| ID | Status | Commit | Notes |
+|---|---|---|---|
+| B01 | **needs your go-ahead** | — | Code side done in `7d34a2a` (`.gitignore` no longer re-includes `init.db`). Purging history and force-pushing are waiting for you; see the purge plan below. Rotate the Gmail app password first. |
+| B02 | fixed | `b6665a7` | Tested: creating an event emails each opted-in member once. Editing doesn't email, and neither does an invalid event. |
+| B03 | fixed | `e4e1d33` | One message per member. |
+| B04 | fixed | `8a3e63c`, `e4e1d33` | `mailer.js` is the one place that sends email: `EmailConfig` first, then env vars as a fallback. Test switches `EMAIL_TRANSPORT=json` and `EMAIL_REDIRECT_TO`. |
+| B05 | fixed | `3a085cb` | The app exits if any of the three variables is missing, in every environment. No default credentials anywhere. |
+| B06 | fixed | `8b0a836` | Tested: editing "Active Members" in the admin changes the homepage counter. |
+| B07 | fixed | `f28360d` | Validation, 5 messages per 10 min per IP, honeypot. |
+| B08 | fixed | `f28360d` | From and Reply-To are built as address objects. |
+| B09 | partly fixed | `8a3e63c` | Partial failures are now reported. Moving sends to a background job is listed under improvements. |
+| B10 | fixed | `a771429` | The edit action is disabled for BulkEmail. |
+| B11 | fixed | `c40172f` | Stripped from every EmailConfig response; leaving it blank on edit keeps the stored value. |
+| B12 | partly fixed | `d350f1e`, `f28360d` | Cookie flags, `saveUninitialized:false`, `trust proxy`. **Persistent session store still needs a decision (Q6, new dependency).** |
+| B13 | fixed | `d350f1e` | Only the email is stored in the session (verified the password is absent from the admin page source). Timing-safe check; 10 login attempts per 15 min. |
+| B14 | partly fixed | `78a67d2` | Dates display in Nepal time. **The "upcoming" cut-off waits for Q5.** |
+| B15 | needs decision | — | Changes how the site looks. |
+| B16 | fixed | `c68be50` | Tested with a `</script>` payload. |
+| B17 | fixed | `c68be50` | Tested with `javascript:` URLs. |
+| B18 | fixed | `f28360d` | Tested with SMTP unreachable: the message is saved and the visitor gets 200. |
+| B19 | partly fixed | `cc2d686` | One client and a shutdown hook. **`pgbouncer=true` / `directUrl` waits for Q5 in the audit list (schema and env change).** |
+| B20 | open (cleanup) | — | Harmless on Postgres. |
+| B21 | fixed | `8a3e63c`, `e4e1d33` | |
+| B22 | fixed | `cc2d686` | |
+| B23 | needs decision | — | Using the hero image field changes how the site looks (Q4). |
+| B24 | needs decision | — | Q4 |
+| B25 | needs decision | — | Q4 |
+| B26 | needs decision | — | Q4 |
+| B27 | needs decision | — | Changes who appears on the site. |
+| B28 | fixed | `8b0a836` | |
+| B29 | open (low) | — | |
+| B30 | needs decision | — | Text change on the live site. |
+| B31 | fixed | `3424a37` | |
+| B32 | fixed | `3424a37` | No CSP yet. |
+| extract_members.js | made safe | `20b764b` | Refuses to run without `--yes-delete-all-members`. Still listed for deletion. |
+
+## Git history scan (all 36 commits, every version of every file)
+
+Values were not printed. The scan looked for Postgres/Neon URLs with credentials, app-password-shaped strings, password/secret literals, default credential fallbacks, Nepali phone numbers and Gmail addresses, and it opened every committed SQLite file.
+
+| File | Blob | In commits | What | Action |
+|---|---|---|---|---|
+| `init.db` | `e121e7f` | `9d5c3ff` through `df67bdb` (17 commits, including `origin/main`) | **Gmail app password** (EmailConfig), 22 member emails, 4 phone numbers | Rotate the password; purge |
+| `seed_exec.js` | `ef3e6c8` | every commit up to `20b764b` | 4 member emails and 4 phone numbers | Purge (current version is clean since `7d34a2a`) |
+| `index - Copy - Copy.html` | `988441c` | every commit | 4 member phone numbers in `tel:` links and 3 member Gmail addresses | Purge (dead file) |
+| `server.js` | 4 old versions | `37a163c` through `04fec3b` | Default `password123` admin password and the cookie secret fallback | Not real secrets, but they were **the live fallbacks**: make sure Render never used them (Q1). Removed in `3a085cb`. |
+
+**Not found anywhere in history:** a `DATABASE_URL` or Neon credentials (README has only the placeholder `user:password@hostname`), a real `COOKIE_PASSWORD` or `ADMIN_PASSWORD`, any other app password, `.env` files. The other matches are harmless: the club's public email `rotaractkipu@gmail.com`, the placeholder `yourclub@gmail.com`, and digit runs inside Cloudinary image URLs (in `seed.js` and `views/index.ejs`).
+
+## History purge plan (prepared, NOT run, NOT pushed)
+
+The purge removes only the three sensitive **file versions** (blob IDs), not whole paths, so the cleaned `seed_exec.js` survives:
+
+```
+988441c6a98a7d9d3abc89f1745a21c75edc5fb2   index - Copy - Copy.html (only version)
+e121e7fe5451c73990d8e0ad370c751c1b0db4e4   init.db (only version)
+ef3e6c8ff1486d66f4f890391bda7d9f435e1788   seed_exec.js (old version with personal data)
+```
+
+Dry run on a throwaway clone (`git filter-repo --strip-blobs-with-ids`):
+
+- **Every commit hash changes**: 36 commits become 35. `9d5c3ff "Force add init.db"` becomes empty and is dropped.
+- Afterwards none of the three blobs exist anywhere. A rescan finds only the harmless matches listed above.
+- In the current tree, `init.db` and `index - Copy - Copy.html` **disappear** (this counts as deleting files, so I need your OK). `seed_exec.js` stays in its new form.
+- Rewritten refs: `main` and `fix/bug-audit`. Every clone, fork and open PR keeps the old history.
+
+Steps once you approve, in order:
+
+1. Make sure the Gmail app password has been revoked (this matters more than the purge).
+2. Merge or rebase so `fix/bug-audit` and `main` are where you want them.
+3. `git clone --mirror` a fresh backup, then run `git filter-repo --strip-blobs-with-ids purge-blobs.txt` on a fresh clone.
+4. Run the scan again and confirm 0 sensitive blobs.
+5. `git push --force --all` and `git push --force --tags` (**only when you say so**).
+6. On GitHub: ask GitHub Support to remove cached views and PR refs, because the old commits stay reachable by hash until they do. Anyone with a clone must re-clone.
+7. Render redeploys from the rewritten `main` automatically. Nothing else needs to change there.
+
+## What you need to do by hand
+
+- **Rotate the Gmail app password** (if not done), then enter the new one in Admin → Settings → Email Config.
+- On Render, confirm `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `COOKIE_PASSWORD` **and `NODE_ENV=production`** are set. Without the first three, the new code won't start. Without `NODE_ENV`, the cookie isn't marked Secure.
+- Optional: `EMAIL_REDIRECT_TO=<your test address>` on a staging deploy so every email goes only to you.
+- Never set `EMAIL_TRANSPORT=json` on the live site, because nothing would be sent.
+- To run `seed_exec.js` again, create `data/members.private.json` (a local copy was generated from the old file and is gitignored).
