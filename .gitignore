@@ -7,7 +7,13 @@ node_modules/
 !.env*.example
 !.env*.sample
 scratch/
-!init.db
+
+# Real member data and local databases (never commit)
+data/*.private.json
+init.db
+dev.db
+*.sqlite
+*.sqlite3
 *.log
 npm-debug.log*
 yarn-debug.log*
