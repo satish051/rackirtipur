@@ -8,7 +8,7 @@ import { Database, Resource } from '@adminjs/prisma';
 import { Prisma } from '@prisma/client';
 import { prisma } from './prisma.js';
 import { notifyMembersOfNewEvent } from './notifier.js';
-import nodemailer from 'nodemailer';
+import { getMailer } from './mailer.js';
 
 // Admin credentials and the session secret must come from the environment.
 // There are deliberately no fallbacks: a missing value stops the app.
@@ -135,39 +135,33 @@ const Components = {
               after: async (response, request, context) => {
                 if (request.method === 'post' && response.record && !Object.keys(response.record.errors || {}).length) {
                   try {
-                    const emailConfig = await prisma.emailConfig.findFirst();
-                    if (!emailConfig || !emailConfig.emailAddress || !emailConfig.appPassword) {
+                    const mailer = await getMailer();
+                    if (!mailer) {
                       response.notice = { message: 'Saved, but NOT sent because EmailConfig is missing/incomplete.', type: 'error' };
                       return response;
                     }
 
-                    const members = await prisma.member.findMany({ 
-                      where: { 
-                        email: { not: null, not: "" }, 
-                        receiveNotifications: true 
-                      } 
+                    const members = await prisma.member.findMany({
+                      where: {
+                        AND: [{ email: { not: null } }, { email: { not: '' } }],
+                        receiveNotifications: true
+                      }
                     });
 
-                    const transporter = nodemailer.createTransport({
-                      host: emailConfig.smtpHost || 'smtp.gmail.com',
-                      port: emailConfig.smtpPort || 465,
-                      secure: true,
-                      auth: { user: emailConfig.emailAddress, pass: emailConfig.appPassword }
-                    });
-                    
                     let count = 0;
+                    let failed = 0;
                     for (const member of members) {
-                      if (!member.email) continue;
                       try {
-                        await transporter.sendMail({
-                          from: `"Rotaract Club" <${emailConfig.emailAddress}>`,
+                        await mailer.send({
+                          from: { name: 'Rotaract Club', address: mailer.from },
                           to: member.email,
                           subject: response.record.params.subject,
                           text: `Dear ${member.name},\n\n${response.record.params.body}\n\n--\nRotaract Club Admin System`
                         });
                         count++;
                       } catch (err) {
-                        console.error('Failed to send to', member.email, err.message);
+                        failed++;
+                        console.error('Bulk email: failed to send to member', member.id, err.message);
                       }
                     }
                     
@@ -187,7 +181,9 @@ const Components = {
                     }
                     
                     response.record.params.sentTo = count;
-                    response.notice = { message: `Bulk email sent successfully to ${count} members!`, type: 'success' };
+                    response.notice = failed
+                      ? { message: `Bulk email sent to ${count} of ${members.length} members; ${failed} failed (see server log).`, type: 'error' }
+                      : { message: `Bulk email sent successfully to ${count} members!`, type: 'success' };
                   } catch (globalErr) {
                     console.error('Bulk Email Error:', globalErr);
                     response.notice = { message: 'Error sending emails: ' + globalErr.message, type: 'error' };
@@ -212,18 +208,13 @@ const Components = {
                 const emailConfig = record.params;
                 
                 try {
-                  const transporter = nodemailer.createTransport({
-                    host: emailConfig.smtpHost || 'smtp.gmail.com',
-                    port: emailConfig.smtpPort || 465,
-                    secure: true,
-                    auth: {
-                      user: emailConfig.emailAddress,
-                      pass: emailConfig.appPassword,
-                    },
-                  });
+                  const mailer = await getMailer(emailConfig);
+                  if (!mailer) {
+                    throw new Error('Email address and app password are both required.');
+                  }
 
-                  await transporter.sendMail({
-                    from: `"Rotaract Admin System" <${emailConfig.emailAddress}>`,
+                  await mailer.send({
+                    from: { name: 'Rotaract Admin System', address: mailer.from },
                     to: emailConfig.emailAddress,
                     subject: 'Test Email from Rotaract Kirtipur Admin Panel',
                     text: 'Congratulations! Your email connection is set up successfully.',
@@ -342,27 +333,17 @@ const Components = {
         data: { name, email, message }
       });
 
-      const config = await prisma.emailConfig.findFirst();
-      
-      if (!config || !config.emailAddress || !config.appPassword) {
+      const mailer = await getMailer();
+
+      if (!mailer) {
         console.warn('Email system is not configured yet. Message saved to DB only.');
         return res.status(200).json({ success: true, message: 'Message saved successfully (Email not configured).' });
       }
 
-      const transporter = nodemailer.createTransport({
-        host: config.smtpHost || 'smtp.gmail.com',
-        port: config.smtpPort || 465,
-        secure: true,
-        auth: {
-          user: config.emailAddress,
-          pass: config.appPassword,
-        },
-      });
-
-      await transporter.sendMail({
-        from: `"${name}" <${config.emailAddress}>`,
+      await mailer.send({
+        from: `"${name}" <${mailer.from}>`,
         replyTo: email,
-        to: config.emailAddress,
+        to: mailer.from,
         subject: `New Contact Message from ${name}`,
         text: `You received a new message via the Rotaract Kirtipur website:\n\nName: ${name}\nEmail: ${email}\n\nMessage:\n${message}`,
       });
