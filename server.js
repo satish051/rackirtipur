@@ -29,6 +29,12 @@ AdminJS.registerAdapter({
 
 const getModelByName = (name) => Prisma.dmmf.datamodel.models.find(m => m.name === name);
 
+// Midnight at the start of today in Asia/Kathmandu (UTC+05:45, no daylight saving).
+const startOfTodayInNepal = (now = new Date()) => {
+  const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kathmandu' }).format(now); // YYYY-MM-DD
+  return new Date(`${ymd}T00:00:00+05:45`);
+};
+
 // Never send the stored Gmail app password back to the browser.
 const stripAppPassword = async (response) => {
   const records = response.records || (response.record ? [response.record] : []);
@@ -464,7 +470,8 @@ const Components = {
         }),
         prisma.clubInfo.findMany(),
         prisma.event.findMany({
-          where: { date: { gte: new Date() } },
+          // Keep an event listed until the end of its day in Nepal time.
+          where: { date: { gte: startOfTodayInNepal() } },
           orderBy: { date: 'asc' },
           take: 4
         }),
