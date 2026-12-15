@@ -671,12 +671,12 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
                 
                 <div class="reveal-item delay-100 relative">
-                    <% const activeTestimonial = (testimonials && testimonials.length > 0) ? testimonials[0] : {
+                    <% const testimonialList = (testimonials && testimonials.length > 0) ? testimonials : [{
                         quote: "The dedication of the Kirtipur Rotaractors transformed our children's home. Their library project didn't just fill empty shelves; it opened up new worlds for hundreds of students.",
                         authorInitials: "HP",
                         authorName: "Hari Prasad Sharma",
                         authorTitle: "Chairperson, COTS Nepal"
-                    }; %>
+                    }]; %>
                     
                     <div class="bg-white p-10 md:p-12 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.05)] border border-gray-100 relative z-10 hover:-translate-y-1 transition-transform duration-500">
                         
@@ -686,19 +686,30 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
                             </svg>
                         </div>
 
-                        <p class="text-xl md:text-2xl font-medium leading-relaxed mb-8 text-gray-700 italic">
-                            "<%= activeTestimonial.quote %>"
-                        </p>
+                        <% testimonialList.forEach((t, ti) => { %>
+                        <div class="testimonial-slide<%= ti > 0 ? ' hidden' : '' %>" data-slide="<%= ti %>">
+                            <p class="text-xl md:text-2xl font-medium leading-relaxed mb-8 text-gray-700 italic">
+                                "<%= t.quote %>"
+                            </p>
                         
-                        <div class="flex items-center pt-6 border-t border-gray-100">
-                            <div class="w-12 h-12 rounded-full bg-rota-gold/20 flex items-center justify-center text-rota-gold font-bold text-lg mr-4 border border-rota-gold/30">
-                                <%= activeTestimonial.authorInitials || activeTestimonial.authorName.substring(0,2).toUpperCase() %>
-                            </div>
-                            <div>
-                                <h4 class="font-heading font-bold text-lg text-gray-900 tracking-wide"><%= activeTestimonial.authorName %></h4>
-                                <p class="text-gray-500 text-sm font-medium uppercase tracking-wider mt-0.5"><%= activeTestimonial.authorTitle %></p>
+                            <div class="flex items-center pt-6 border-t border-gray-100">
+                                <div class="w-12 h-12 rounded-full bg-rota-gold/20 flex items-center justify-center text-rota-gold font-bold text-lg mr-4 border border-rota-gold/30">
+                                    <%= t.authorInitials || t.authorName.substring(0,2).toUpperCase() %>
+                                </div>
+                                <div>
+                                    <h4 class="font-heading font-bold text-lg text-gray-900 tracking-wide"><%= t.authorName %></h4>
+                                    <p class="text-gray-500 text-sm font-medium uppercase tracking-wider mt-0.5"><%= t.authorTitle %></p>
+                                </div>
                             </div>
                         </div>
+                        <% }) %>
+                        <% if (testimonialList.length > 1) { %>
+                        <div class="flex justify-center gap-2 mt-6" role="tablist" aria-label="Testimonials">
+                            <% testimonialList.forEach((t, ti) => { %>
+                            <button type="button" class="testimonial-dot w-2.5 h-2.5 rounded-full transition-colors <%= ti === 0 ? 'bg-rota-cranberry' : 'bg-gray-300' %>" data-slide="<%= ti %>" aria-label="Show testimonial <%= ti + 1 %>"></button>
+                            <% }) %>
+                        </div>
+                        <% } %>
                     </div>
                 </div>
 
@@ -1603,6 +1614,33 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
             document.querySelectorAll('.counter-value').forEach(counter => counterObserver.observe(counter));
             
         });
+    </script>
+
+    <!-- Testimonial rotation (only when there is more than one) -->
+    <script>
+        (function () {
+            const slides = document.querySelectorAll('.testimonial-slide');
+            const dots = document.querySelectorAll('.testimonial-dot');
+            if (slides.length < 2) return;
+            let current = 0;
+            let timer = null;
+            const show = (i) => {
+                current = (i + slides.length) % slides.length;
+                slides.forEach((el, n) => el.classList.toggle('hidden', n !== current));
+                dots.forEach((el, n) => {
+                    el.classList.toggle('bg-rota-cranberry', n === current);
+                    el.classList.toggle('bg-gray-300', n !== current);
+                    el.setAttribute('aria-selected', n === current ? 'true' : 'false');
+                });
+            };
+            const restart = () => { clearInterval(timer); timer = setInterval(() => show(current + 1), 8000); };
+            dots.forEach((dot) => dot.addEventListener('click', () => { show(Number(dot.dataset.slide)); restart(); }));
+            const card = slides[0].parentElement;
+            card.addEventListener('mouseenter', () => clearInterval(timer));
+            card.addEventListener('mouseleave', restart);
+            show(0);
+            restart();
+        })();
     </script>
 
     <script>
