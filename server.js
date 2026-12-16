@@ -71,7 +71,10 @@ const start = async () => {
 const __dirname = url.fileURLToPath(new URL('.', import.meta.url));
 const componentLoader = new ComponentLoader();
 const Components = {
-    Dashboard: componentLoader.add('Dashboard', `${__dirname}components/Dashboard`)
+    Dashboard: componentLoader.add('Dashboard', `${__dirname}components/Dashboard`),
+    ImagePreview: componentLoader.add('ImagePreview', `${__dirname}components/ImagePreview`),
+    ImageEdit: componentLoader.add('ImageEdit', `${__dirname}components/ImageEdit`),
+    EmailLink: componentLoader.add('EmailLink', `${__dirname}components/EmailLink`),
 };
 
   // Sidebar groups. Feather icon names: https://feathericons.com
@@ -83,6 +86,10 @@ const Components = {
     settings: { name: 'Settings', icon: 'Settings' },
   };
   const longText = { type: 'textarea', props: { rows: 5 } };
+  const imageField = (description) => ({
+    description,
+    components: { list: Components.ImagePreview, show: Components.ImagePreview, edit: Components.ImageEdit },
+  });
 
   const admin = new AdminJS({
     
@@ -120,9 +127,12 @@ const Components = {
         resource: { model: getModelByName('Project'), client: prisma },
         options: {
           navigation: NAV.website,
-          listProperties: ['title', 'category', 'createdAt'],
+          listProperties: ['imageUrl', 'title', 'category', 'createdAt'],
+          editProperties: ['title', 'category', 'tagColorClass', 'imageUrl', 'shortDescription', 'detailedInfo', 'modalId'],
+          showProperties: ['title', 'category', 'tagColorClass', 'imageUrl', 'shortDescription', 'detailedInfo', 'modalId'],
           sort: { sortBy: 'createdAt', direction: 'desc' },
           properties: {
+            imageUrl: imageField('Direct image URL (Cloudinary).'),
             shortDescription: longText,
             detailedInfo: { ...longText, props: { rows: 10 } },
             tagColorClass: { description: 'Tailwind classes for the category tag, e.g. "bg-rota-cranberry text-white".' },
@@ -153,11 +163,13 @@ const Components = {
         resource: { model: getModelByName('Member'), client: prisma },
         options: {
           navigation: NAV.people,
-          listProperties: ['name', 'role', 'isBoardMember', 'isExecutiveOfficer', 'receiveNotifications'],
+          listProperties: ['image', 'name', 'role', 'isBoardMember', 'isExecutiveOfficer', 'receiveNotifications'],
+          editProperties: ['name', 'role', 'image', 'vision', 'isBoardMember', 'isExecutiveOfficer', 'email', 'phone', 'receiveNotifications'],
+          showProperties: ['name', 'role', 'image', 'vision', 'isBoardMember', 'isExecutiveOfficer', 'email', 'phone', 'receiveNotifications'],
           filterProperties: ['name', 'role', 'isBoardMember', 'isExecutiveOfficer', 'receiveNotifications'],
           properties: {
             vision: longText,
-            image: { description: 'Photo URL (Cloudinary). Leave blank to show initials.' },
+            image: imageField('Photo URL (Cloudinary). Leave blank to show initials.'),
             isBoardMember: { description: 'Show on the website in the leadership section.' },
             isExecutiveOfficer: { description: 'Show under "Executive Officers" (needs Board Member too).' },
             receiveNotifications: { description: 'Gets bulk emails and new-event emails.' },
@@ -168,10 +180,14 @@ const Components = {
         resource: { model: getModelByName('Event'), client: prisma },
         options: { 
           navigation: NAV.website,
-          listProperties: ['title', 'date', 'type', 'location'],
+          listProperties: ['imageUrl', 'title', 'date', 'type', 'location'],
+          editProperties: ['title', 'date', 'type', 'location', 'description', 'imageUrl', 'rsvpLink'],
+          showProperties: ['title', 'date', 'type', 'location', 'description', 'imageUrl', 'rsvpLink'],
           sort: { sortBy: 'date', direction: 'desc' },
           properties: {
             description: longText,
+            imageUrl: imageField('Optional. A default photo is used when blank.'),
+            date: { description: 'Nepal time. Leave the time at 00:00 for a date-only event.' },
             rsvpLink: { description: 'Optional link for the RSVP button.' },
           },
           actions: {
@@ -196,15 +212,22 @@ const Components = {
           navigation: NAV.website,
           listProperties: ['imageUrl', 'isActive', 'order', 'createdAt'],
           sort: { sortBy: 'order', direction: 'asc' },
+          properties: {
+            imageUrl: imageField('The notice image shown in the pop-up on the homepage.'),
+            isActive: { description: 'Only active notices pop up.' },
+          },
         }
       },
       {
         resource: { model: getModelByName('GalleryCard'), client: prisma },
         options: {
           navigation: NAV.website,
-          listProperties: ['title', 'subtitle', 'themeColor', 'order'],
+          listProperties: ['imageUrl', 'title', 'subtitle', 'themeColor', 'order'],
+          editProperties: ['title', 'subtitle', 'imageUrl', 'themeColor', 'flipDirection', 'order'],
+          showProperties: ['title', 'subtitle', 'imageUrl', 'themeColor', 'flipDirection', 'order'],
           sort: { sortBy: 'order', direction: 'asc' },
           properties: {
+            imageUrl: imageField('Front of the flip card.'),
             themeColor: { availableValues: [
               { value: 'cranberry', label: 'Cranberry' }, { value: 'gold', label: 'Gold' }, { value: 'blue', label: 'Blue' },
             ] },
@@ -222,11 +245,33 @@ const Components = {
           filterProperties: ['name', 'email', 'isRead', 'createdAt'],
           sort: { sortBy: 'createdAt', direction: 'desc' },
           properties: {
+            id: { isVisible: { list: false, show: false, edit: false, filter: false } },
             message: { type: 'textarea', isVisible: { list: false, show: true, edit: false, filter: true } },
             name: { isVisible: { edit: false, list: true, show: true, filter: true } },
-            email: { isVisible: { edit: false, list: true, show: true, filter: true } },
+            email: {
+              isVisible: { edit: false, list: true, show: true, filter: true },
+              components: { list: Components.EmailLink, show: Components.EmailLink },
+            },
             createdAt: { isVisible: { edit: false, list: true, show: true, filter: true } }
-          }
+          },
+          actions: {
+            new: { isAccessible: false },
+            show: {
+              // Opening a message marks it as read.
+              after: async (response) => {
+                const params = response.record && response.record.params;
+                if (params && !params.isRead && params.id) {
+                  try {
+                    await prisma.contactMessage.update({ where: { id: Number(params.id) }, data: { isRead: true } });
+                    params.isRead = true;
+                  } catch (err) {
+                    console.error('Could not mark message as read:', err.message);
+                  }
+                }
+                return response;
+              },
+            },
+          },
         }
       },
       {
@@ -311,8 +356,9 @@ const Components = {
         resource: { model: getModelByName('FamilyClub'), client: prisma },
         options: {
           navigation: NAV.family,
-          listProperties: ['name', 'type', 'clubId', 'isActive'],
+          listProperties: ['logoUrl', 'name', 'type', 'clubId', 'isActive'],
           properties: {
+            logoUrl: imageField('Club logo URL.'),
             description: longText,
             modalDescription: longText,
           },
@@ -439,6 +485,25 @@ const Components = {
             BulkEmail: 'Bulk Emails',
             EmailConfig: 'Email Settings',
             FamilyClub: 'Family Clubs'
+          },
+          properties: {
+            imageUrl: 'Image',
+            image: 'Photo',
+            logoUrl: 'Logo',
+            isRead: 'Read',
+            isActive: 'Active',
+            isBoardMember: 'Board member',
+            isExecutiveOfficer: 'Executive officer',
+            receiveNotifications: 'Gets emails',
+            createdAt: 'Created',
+            rsvpLink: 'RSVP link',
+            shortDescription: 'Short description',
+            detailedInfo: 'Full details',
+            sentTo: 'Recipients',
+            sentAt: 'Sent',
+          },
+          resources: {
+            ContactMessage: { properties: { createdAt: 'Received' } },
           },
           components: {
             Login: {

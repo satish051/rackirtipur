@@ -551,13 +551,47 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
             </div>
 
             <% if (events && events.length > 0) { %>
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                    <% events.forEach((event, index) => { %>
-                        <div class="reveal-item bg-white rounded-3xl shadow-xl hover:shadow-2xl transition-all duration-500 overflow-hidden group border border-gray-100 flex flex-col" style="transition-delay: <%= index * 100 %>ms">
+                <%
+                    // Date/time in Nepal time. Midnight means the admin entered a date only.
+                    const NPT = 'Asia/Kathmandu';
+                    const eventWhen = (d) => {
+                        const date = new Date(d);
+                        const time = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: NPT });
+                        return {
+                            month: date.toLocaleDateString('en-US', { month: 'short', timeZone: NPT }),
+                            day: date.toLocaleDateString('en-US', { day: 'numeric', timeZone: NPT }),
+                            weekday: date.toLocaleDateString('en-US', { weekday: 'long', timeZone: NPT }),
+                            time: time === '12:00 AM' ? '' : time,
+                        };
+                    };
+                    // "Add to Google Calendar" link: a 2-hour slot, or the whole day when no time is set.
+                    const calendarUrl = (event) => {
+                        const start = new Date(event.date);
+                        const stamp = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+                        const allDay = !eventWhen(event.date).time;
+                        const ymd = (d) => d.toLocaleDateString('en-CA', { timeZone: NPT }).replace(/-/g, '');
+                        const dates = allDay
+                            ? ymd(start) + '/' + ymd(new Date(start.getTime() + 864e5))
+                            : stamp(start) + '/' + stamp(new Date(start.getTime() + 2 * 36e5));
+                        const params = new URLSearchParams({
+                            action: 'TEMPLATE',
+                            text: event.title + ' · Rotaract Club of Kirtipur',
+                            dates,
+                            details: event.description || '',
+                            location: event.location || '',
+                            ctz: NPT,
+                        });
+                        return 'https://calendar.google.com/calendar/render?' + params.toString();
+                    };
+                %>
+                <div class="flex flex-wrap justify-center gap-8">
+                    <% events.forEach((event, index) => { const when = eventWhen(event.date); %>
+                        <div class="reveal-item w-full md:w-[calc(50%-1rem)] lg:w-[calc(33.333%-1.4rem)] max-w-md md:max-w-none bg-white rounded-3xl shadow-xl hover:shadow-2xl transition-all duration-500 overflow-hidden group border border-gray-100 flex flex-col" style="transition-delay: <%= index * 100 %>ms">
                             <div class="relative h-56 overflow-hidden">
                                 <img crossorigin="anonymous" src="<%= optimizeCloudinaryImage(event.imageUrl || 'https://images.unsplash.com/photo-1544928147-79a2dbc1f389?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80', 800) %>" alt="Rotaract Club of Kirtipur event: <%= event.title %>" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700">
-                                <div class="absolute top-4 left-4 bg-white/95 backdrop-blur-sm px-3 py-1.5 rounded-xl shadow-lg border border-gray-100">
-                                    <span class="text-rota-cranberry font-bold text-sm tracking-wide"><%= new Date(event.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'Asia/Kathmandu' }) %></span>
+                                <div class="absolute top-4 left-4 bg-white/95 backdrop-blur-sm w-14 py-1.5 rounded-xl shadow-lg border border-gray-100 text-center leading-none">
+                                    <span class="block text-rota-cranberry font-bold text-[11px] uppercase tracking-wider"><%= when.month %></span>
+                                    <span class="block font-heading text-gray-900 font-black text-2xl mt-1"><%= when.day %></span>
                                 </div>
                                 <div class="absolute top-4 right-4 bg-rota-cranberry text-white px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider shadow-lg">
                                     <%= event.type || 'Meeting' %>
@@ -568,14 +602,24 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
                                 <p class="text-gray-500 text-sm mb-6 flex-1 line-clamp-3 leading-relaxed cursor-pointer hover:text-gray-700 transition-colors" onclick="this.classList.toggle('line-clamp-3')" title="Click to expand/collapse">
                                     <%= event.description || 'Join us for this upcoming event as we continue our mission to serve the community and develop leadership skills.' %>
                                 </p>
-                                <div class="flex items-center justify-between text-sm text-gray-500 font-medium mt-auto pt-4 border-t border-gray-50">
+                                <div class="flex items-center text-sm text-gray-600 font-medium mb-2">
+                                    <svg class="w-5 h-5 mr-2 text-rota-gold shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                    <span><%= when.weekday %><%= when.time ? ' · ' + when.time : '' %></span>
+                                </div>
+                                <div class="flex items-center justify-between gap-3 text-sm text-gray-500 font-medium mt-auto pt-4 border-t border-gray-100">
                                     <div class="flex items-center overflow-hidden">
                                         <svg class="w-5 h-5 mr-2 text-rota-gold shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                                         <span class="truncate"><%= event.location || 'TBD' %></span>
                                     </div>
-                                    <% if (event.rsvpLink) { %>
-                                        <a href="<%= safeUrl(event.rsvpLink) %>" target="_blank" rel="noopener noreferrer" class="ml-4 bg-rota-cranberry text-white px-4 py-1.5 rounded-full text-xs font-bold hover:bg-rose-700 transition-colors shrink-0 shadow-md">RSVP</a>
-                                    <% } %>
+                                    <div class="flex items-center gap-2 shrink-0">
+                                        <a href="<%= calendarUrl(event) %>" target="_blank" rel="noopener noreferrer" title="Add to Google Calendar" aria-label="Add <%= event.title %> to Google Calendar" class="inline-flex items-center gap-1 border border-gray-200 text-gray-700 px-3 py-1.5 rounded-full text-xs font-bold hover:border-rota-cranberry hover:text-rota-cranberry transition-colors">
+                                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+                                            Calendar
+                                        </a>
+                                        <% if (event.rsvpLink) { %>
+                                        <a href="<%= safeUrl(event.rsvpLink) %>" target="_blank" rel="noopener noreferrer" class="bg-rota-cranberry text-white px-4 py-1.5 rounded-full text-xs font-bold hover:bg-rose-700 transition-colors shadow-md">RSVP</a>
+                                        <% } %>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -1056,14 +1100,21 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
                                 <p class="text-xs text-red-400/80 font-medium tracking-wide relative z-10 mb-4"><%= familyClubs.find(c => c.type === 'interact2')?.sponsor || 'Dormant since 2024/25' %></p>
                             </div>
 
+                            <% const int2 = familyClubs.find(c => c.type === 'interact2') || {}; %>
+                            <% if (int2.clubId || int2.charterDate) { %>
                             <div class="flex items-center justify-center gap-2 relative z-10">
+                                <% if (int2.clubId) { %>
                                 <div class="bg-gray-800 border border-gray-700 text-gray-400 text-[10px] px-2.5 py-1.5 rounded-lg uppercase tracking-wider font-semibold">
-                                    <span class="text-gray-500 mr-1">ID:</span> <%= familyClubs.find(c => c.type === 'interact2')?.clubId || '[INT2_ID]' %>
+                                    <span class="text-gray-500 mr-1">ID:</span> <%= int2.clubId %>
                                 </div>
+                                <% } %>
+                                <% if (int2.charterDate) { %>
                                 <div class="bg-gray-800 border border-gray-700 text-gray-400 text-[10px] px-2.5 py-1.5 rounded-lg uppercase tracking-wider font-semibold">
-                                    <span class="text-gray-500 mr-1">Chart:</span> <%= familyClubs.find(c => c.type === 'interact2')?.charterDate || '[INT2_DATE]' %>
+                                    <span class="text-gray-500 mr-1">Chart:</span> <%= int2.charterDate %>
                                 </div>
+                                <% } %>
                             </div>
+                            <% } %>
                         </div>
                     </div>
                 </div>
@@ -1150,7 +1201,7 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
 
                             <button type="submit" id="submitBtn" class="group relative w-full flex items-center justify-center gap-2 bg-gradient-to-r from-rota-cranberry to-rose-700 hover:from-rose-600 hover:to-rose-500 text-white font-bold py-4 px-8 rounded-xl transition-all duration-300 shadow-[0_0_20px_rgba(217,27,92,0.3)] hover:shadow-[0_0_25px_rgba(217,27,92,0.5)] overflow-hidden">
                                 <span class="relative z-10" id="btnText">Send Message</span>
-                                <svg id="btnIcon" class="w-5 h-5 relative z-10 transform transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
+                                <svg id="btnIcon" aria-hidden="true" class="w-5 h-5 relative z-10 rotate-90 transform transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" /></svg>
                             </button>
                             
                             <div id="formSuccess" class="hidden bg-green-500/10 border border-green-500/30 rounded-xl p-4 mt-4 text-center transform transition-all duration-500 translate-y-4 opacity-0">
@@ -1284,7 +1335,7 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
                         </div>
                     </div>
 
-                    <div class="relative z-10 w-full flex flex-col xl:flex-row justify-between items-center gap-8 mt-16 pt-12 border-t border-gray-800/80">
+                    <div class="relative z-10 w-full flex flex-col xl:flex-row justify-between items-center gap-8">
                         <div class="w-full xl:w-2/3 flex flex-col items-center xl:items-start text-center xl:text-left">
                             <h5 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-4 flex items-center gap-2">
                                 <span class="w-8 h-[1px] bg-gray-600 hidden xl:inline-block"></span>
@@ -1834,7 +1885,7 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
                 badge: <%- jsonForScript(familyClubs.find(c => c.type === 'interact2')?.modalBadge || 'Dormant Chapter') %>,
                 color: 'gray',
                 desc: <%- jsonForScript(familyClubs.find(c => c.type === 'interact2')?.modalDescription || 'Previously one of our most active...') %>,
-                date: <%- jsonForScript(familyClubs.find(c => c.type === 'interact2')?.charterDate || '[INT2_DATE]') %>,
+                date: <%- jsonForScript(familyClubs.find(c => c.type === 'interact2')?.charterDate || 'Not recorded') %>,
                 focus: <%- jsonForScript(familyClubs.find(c => c.type === 'interact2')?.modalFocus || 'Pending Revival') %>
             }
         };
@@ -2092,6 +2143,74 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
         selectElement.value = langCode;
         selectElement.dispatchEvent(new Event('change'));
     }
+    </script>
+    <button id="back-to-top" type="button" aria-label="Back to top" class="fixed bottom-6 right-6 z-[90] w-12 h-12 rounded-full bg-rota-cranberry text-white shadow-lg shadow-rota-cranberry/30 flex items-center justify-center opacity-0 translate-y-4 pointer-events-none transition-all duration-300 hover:bg-rose-700 hover:-translate-y-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-rota-cranberry">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 15l7-7 7 7"/></svg>
+    </button>
+    <script>
+        // Back-to-top button: appears after scrolling past the hero.
+        (function () {
+            const btn = document.getElementById('back-to-top');
+            if (!btn) return;
+            const toggle = () => {
+                const show = window.scrollY > window.innerHeight * 0.9;
+                btn.classList.toggle('opacity-0', !show);
+                btn.classList.toggle('translate-y-4', !show);
+                btn.classList.toggle('pointer-events-none', !show);
+                btn.tabIndex = show ? 0 : -1;
+            };
+            window.addEventListener('scroll', toggle, { passive: true });
+            toggle();
+            btn.addEventListener('click', () => {
+                const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+                const hero = document.querySelector('#hero a, #navbar a');
+                if (hero) hero.focus({ preventScroll: true });
+            });
+        })();
+
+        // Pop-up windows: announce them as dialogs, move focus in when they open,
+        // keep Tab inside, and return focus to whatever opened them.
+        (function () {
+            const FOCUSABLE = 'a[href], button:not([disabled]), input, textarea, select, [tabindex]:not([tabindex="-1"])';
+            let opener = null;
+            const isOpen = (m) => !m.classList.contains('hidden');
+            const openModal = () => [...document.querySelectorAll('[id$="-modal"]')].find(isOpen);
+
+            document.querySelectorAll('[id$="-modal"]').forEach((modal) => {
+                modal.setAttribute('role', 'dialog');
+                modal.setAttribute('aria-modal', 'true');
+                const heading = modal.querySelector('h2, h3');
+                if (heading) {
+                    if (!heading.id) heading.id = modal.id + '-title';
+                    modal.setAttribute('aria-labelledby', heading.id);
+                }
+                modal.querySelectorAll('button').forEach((b) => {
+                    if (!b.getAttribute('aria-label') && !b.textContent.trim()) b.setAttribute('aria-label', 'Close');
+                });
+                new MutationObserver(() => {
+                    if (isOpen(modal)) {
+                        if (!opener) opener = document.activeElement;
+                        const first = modal.querySelector(FOCUSABLE);
+                        setTimeout(() => (first || modal).focus({ preventScroll: true }), 50);
+                    } else if (opener && !openModal()) {
+                        const back = opener; opener = null;
+                        if (back && back.focus) back.focus({ preventScroll: true });
+                    }
+                }).observe(modal, { attributes: true, attributeFilter: ['class'] });
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key !== 'Tab') return;
+                const modal = openModal();
+                if (!modal) return;
+                const items = [...modal.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+                if (!items.length) return;
+                const first = items[0], last = items[items.length - 1];
+                if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+                else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+            });
+        })();
     </script>
 </body>
 </html>
