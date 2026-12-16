@@ -40,8 +40,6 @@ Copy `.env.example` to `.env` and fill it in. The server refuses to start withou
 ```env
 # Database Connection (Replace with your PostgreSQL URL)
 DATABASE_URL="postgresql://user:password@hostname/dbname?sslmode=require"
-# Direct (unpooled) URL for the Prisma CLI; locally it can be the same as DATABASE_URL
-DIRECT_URL="postgresql://user:password@hostname/dbname?sslmode=require"
 
 # AdminJS Login Credentials
 ADMIN_EMAIL="your_email@example.com"

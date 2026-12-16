@@ -3,11 +3,10 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
-  // Pooled Neon URL (host contains "-pooler") with ?pgbouncer=true: used by the app at runtime.
-  url       = env("DATABASE_URL")
-  // Direct (unpooled) Neon URL: used only by the Prisma CLI (db push, migrate, introspection).
-  directUrl = env("DIRECT_URL")
+  provider = "postgresql"
+  // Render's start command runs `prisma db push` with only DATABASE_URL set,
+  // so the schema must not require any other variable (e.g. DIRECT_URL).
+  url      = env("DATABASE_URL")
 }
 
 model Project {
