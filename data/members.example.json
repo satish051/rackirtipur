@@ -1,0 +1,10 @@
+[
+  {
+    "id": 1,
+    "isExecutiveOfficer": true,
+    "vision": "One sentence shown under the member's photo.",
+    "email": "member@example.com",
+    "phone": "+977XXXXXXXXXX",
+    "image": "https://res.cloudinary.com/.../photo.jpg"
+  }
+]

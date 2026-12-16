@@ -1,10 +1,229 @@
-nav[data-css="sidebar"] img,
-section[data-css="sidebar"] img,
+/* Rotaract Kirtipur admin theme: layered on top of AdminJS's own styles. */
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+
+:root {
+    --rk-cranberry: #d91b5c;
+    --rk-cranberry-dark: #a3123f;
+    --rk-gold: #f7a81b;
+    --rk-ink: #111827;
+    --rk-muted: #6b7280;
+    --rk-line: #eef0f3;
+    --rk-bg: #f6f7f9;
+}
+
+body, button, input, select, textarea,
+#app *:not(svg):not(path) {
+    font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif !important;
+}
+
+section[data-css="app"],
+section[data-css="app-content"] {
+    background: var(--rk-bg) !important;
+}
+
+/* ---------- Sidebar ---------- */
+section[data-css="sidebar"] {
+    background: #fff !important;
+    border-right: 1px solid var(--rk-line) !important;
+}
+
+a[data-css="sidebar-logo"] {
+    display: flex !important;
+    justify-content: center !important;
+    padding: 20px 0 8px !important;
+}
+
 a[data-css="sidebar-logo"] img,
-div[data-css="sidebar-logo"] img,
-[data-css="sidebar"] a img,
 img[alt="Rotaract Kirtipur"] {
-    max-height: 80px !important;
-    height: 80px !important;
-    margin-top: 20px !important;
+    max-height: 72px !important;
+    height: 72px !important;
+    width: auto !important;
+    margin: 0 !important;
+}
+
+section[data-css="sidebar-resources"] h5,
+section[data-css="sidebar-resources"] h6 {
+    font-size: 11px !important;
+    letter-spacing: 0.08em !important;
+    color: #9ca3af !important;
+    font-weight: 600 !important;
+}
+
+section[data-css="sidebar-resources"] a,
+section[data-css="sidebar-resources"] li > span,
+section[data-css="sidebar-resources"] li > a {
+    border-radius: 10px !important;
+    transition: background-color 0.15s ease, color 0.15s ease !important;
+}
+
+section[data-css="sidebar-resources"] a:hover {
+    background: #fdf2f6 !important;
+    color: var(--rk-cranberry) !important;
+}
+
+/* Current page */
+section[data-css="sidebar-resources"] a.selected,
+section[data-css="sidebar-resources"] a[aria-current="page"],
+section[data-css="sidebar-resources"] .selected > a {
+    background: #fdf2f6 !important;
+    color: var(--rk-cranberry) !important;
+    font-weight: 600 !important;
+}
+
+section[data-css="sidebar-footer"] { display: none !important; }
+
+/* ---------- Top bar ---------- */
+section[data-css="topbar"] {
+    background: rgba(255, 255, 255, 0.9) !important;
+    backdrop-filter: saturate(180%) blur(8px);
+    border-bottom: 1px solid var(--rk-line) !important;
+    box-shadow: none !important;
+}
+/* Keep the version box: it is the spacer that pushes the user menu right. */
+section[data-css="version"] { visibility: hidden !important; }
+
+/* ---------- Page headers & cards ---------- */
+section[data-css$="-action-header"] h2,
+section[data-css$="-action-header"] h3 {
+    font-weight: 700 !important;
+    color: var(--rk-ink) !important;
+    letter-spacing: -0.01em;
+}
+
+section[data-css$="-table-wrapper"] {
+    border-radius: 16px !important;
+    border: 1px solid var(--rk-line) !important;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 16px rgba(16, 24, 40, 0.04) !important;
+}
+
+/* ---------- Tables ---------- */
+table[data-css$="-table"] { border-collapse: separate !important; border-spacing: 0 !important; }
+
+thead[data-css$="-table-head"] td,
+thead[data-css$="-table-head"] th {
+    background: #fafbfc !important;
+    color: var(--rk-muted) !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.06em !important;
+    border-bottom: 1px solid var(--rk-line) !important;
+}
+
+tbody[data-css$="-table-body"] tr[data-css$="-table-row"] {
+    transition: background-color 0.12s ease;
+}
+tbody[data-css$="-table-body"] tr[data-css$="-table-row"]:hover {
+    background: #fdf6f9 !important;
+}
+tbody[data-css$="-table-body"] td {
+    border-bottom: 1px solid var(--rk-line) !important;
+    font-size: 14px !important;
+}
+
+/* ---------- Forms ---------- */
+#app input:not([type="checkbox"]):not([type="radio"]),
+#app textarea,
+#app select {
+    border-radius: 10px !important;
+    border-color: #dfe3e8 !important;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+}
+#app input:not([type="checkbox"]):not([type="radio"]):focus,
+#app textarea:focus,
+#app select:focus {
+    border-color: var(--rk-cranberry) !important;
+    box-shadow: 0 0 0 3px rgba(217, 27, 92, 0.15) !important;
+    outline: none !important;
+}
+#app textarea { line-height: 1.55 !important; }
+
+#app label {
+    font-weight: 600 !important;
+    color: #374151 !important;
+}
+
+/* ---------- Buttons ---------- */
+section[data-css="app"] button,
+section[data-css="app"] a[data-css$="-button"] {
+    border-radius: 10px !important;
+    font-weight: 600 !important;
+}
+
+/* ---------- Login (AdminJS renders [class*="login__Wrapper"] > card > [welcome panel, form]) ---------- */
+[class*="login__Wrapper"] {
+    background: radial-gradient(circle at 20% 10%, #fde7ef 0%, transparent 45%),
+                radial-gradient(circle at 85% 90%, #fff4dc 0%, transparent 40%),
+                var(--rk-bg) !important;
+}
+[class*="login__Wrapper"] > * {
+    border-radius: 24px !important;
+    overflow: hidden !important;
+    box-shadow: 0 24px 60px rgba(17, 24, 39, 0.12) !important;
+}
+[class*="login__Wrapper"] > * > *:first-child {
+    background: linear-gradient(140deg, #d91b5c 0%, #a3123f 65%, #7a0d2f 100%) !important;
+}
+[class*="login__Wrapper"] > * > *:first-child h2 {
+    font-weight: 700 !important;
+}
+/* The stock astronaut illustration is not on-brand. */
+[class*="login__Wrapper"] > * > *:first-child svg,
+[class*="login__Wrapper"] > * > *:first-child img {
+    display: none !important;
+}
+[class*="login__Wrapper"] form button {
+    width: 100% !important;
+    height: 44px !important;
+}
+[class*="login__Wrapper"] form input {
+    height: 44px !important;
+}
+
+/* ---------- Dashboard (components/Dashboard.jsx) ---------- */
+.rk-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+@media (min-width: 1200px) {
+    .rk-main { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+    .rk-main > .rk-span { grid-row: span 2; }
+}
+
+.rk-lift { transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease; }
+.rk-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(16, 24, 40, 0.08) !important;
+    border-color: #f3c4d5 !important;
+}
+
+.rk-row { transition: background-color 0.12s ease; border-radius: 10px; }
+.rk-row:hover { background: #fdf6f9; }
+
+.rk-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none !important;
+    transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+    white-space: nowrap;
+}
+.rk-btn:hover { transform: translateY(-1px); }
+.rk-btn svg { stroke: currentColor; }
+.rk-btn-light { background: #fff; color: var(--rk-cranberry) !important; }
+.rk-btn-light:hover { background: #fdf2f6; }
+.rk-btn-ghost { color: #fff !important; border: 1px solid rgba(255, 255, 255, 0.5); }
+.rk-btn-ghost:hover { background: rgba(255, 255, 255, 0.12); }
+.rk-btn-primary { background: var(--rk-cranberry); color: #fff !important; margin-top: 4px; }
+.rk-btn-primary:hover { background: var(--rk-cranberry-dark); }
+
+@media (prefers-reduced-motion: reduce) {
+    .rk-lift, .rk-btn, .rk-row { transition: none; }
+    .rk-lift:hover, .rk-btn:hover { transform: none; }
 }

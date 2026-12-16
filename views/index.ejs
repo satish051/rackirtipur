@@ -7,6 +7,63 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
         `$1${format},q_auto,w_${width},c_limit/$2`
     );
 };
+// Stat lookup by name, matching "Projects Completed" and "projects_completed" alike.
+// Returns digits only so the counter animation can parse values like "25,000".
+const statKey = (k) => String(k || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_');
+const statValue = (key, fallback) => {
+    const found = (stats || []).find(s => statKey(s.key) === key);
+    const digits = found ? String(found.value).replace(/[^0-9]/g, '') : '';
+    return digits || fallback;
+};
+// A field of the stat with this key, or the fallback when it is missing or empty.
+const statField = (key, field, fallback) => {
+    const found = (stats || []).find(s => statKey(s.key) === key);
+    const value = found && typeof found[field] === 'string' ? found[field].trim() : '';
+    return value || fallback;
+};
+// Tailwind class list from the admin. Only plain class tokens are allowed, and a class
+// only renders if it also appears in this template (Tailwind is compiled from views/).
+const classList = (value, fallback) => /^[\w:\/\-\[\].#%]+( [\w:\/\-\[\].#%]+)*$/.test(String(value || '').trim()) ? String(value).trim() : fallback;
+// Admin-provided inline SVG icon, accepted only if it is a plain <svg> with no scripts,
+// event handlers, links or embedded HTML. Anything else falls back to the default icon.
+const safeSvg = (svg) => {
+    const v = String(svg || '').trim();
+    if (!/^<svg[\s>][\s\S]*<\/svg>$/i.test(v)) return null;
+    if (/<script|<foreignObject|<iframe|<object|<embed|<use|<image|\bon\w+\s*=|javascript:|href\s*=|xlink:/i.test(v)) return null;
+    return v;
+};
+// Gallery card look from the admin's themeColor / flipDirection. Full class strings are
+// listed here so Tailwind compiles them. Each slot falls back to its original look.
+const GALLERY_THEMES = {
+    cranberry: { back: 'from-rota-cranberry to-rose-900', sub: 'text-rose-100' },
+    gold: { back: 'from-rota-gold to-yellow-600', sub: 'text-yellow-50' },
+    blue: { back: 'from-rota-blue to-blue-900', sub: 'text-blue-100' },
+};
+const GALLERY_FLIPS = {
+    right: { hover: 'group-hover:[transform:rotateY(180deg)]', back: '[transform:rotateY(180deg)]' },
+    left: { hover: 'group-hover:[transform:rotateY(-180deg)]', back: '[transform:rotateY(-180deg)]' },
+    up: { hover: 'group-hover:[transform:rotateX(180deg)]', back: '[transform:rotateX(180deg)]' },
+};
+const GALLERY_SLOT_DEFAULTS = [['cranberry', 'right'], ['gold', 'left'], ['blue', 'up']];
+const galleryLook = (i) => {
+    const card = (galleryCards || [])[i];
+    const [defTheme, defFlip] = GALLERY_SLOT_DEFAULTS[i];
+    const theme = GALLERY_THEMES[String(card && card.themeColor || '').trim().toLowerCase()] || GALLERY_THEMES[defTheme];
+    const flip = GALLERY_FLIPS[String(card && card.flipDirection || '').trim().toLowerCase()] || GALLERY_FLIPS[defFlip];
+    return { ...theme, hover: flip.hover, backFlip: flip.back };
+};
+// Family club logo from the admin (http(s) URL or a site path like /logo.png), else the fallback.
+const familyLogo = (type, fallback) => {
+    const club = (familyClubs || []).find(c => c.type === type);
+    const url = String(club && club.logoUrl || '').trim();
+    return /^(https?:\/\/|\/(?!\/))/i.test(url) ? url : fallback;
+};
+// JSON that cannot close the surrounding <script> tag.
+const jsonForScript = (value) => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+// Public contact address for the club (members' personal details are never shown).
+const clubContactEmail = (clubInfo && clubInfo.email) || 'rotaractkipu@gmail.com';
+// Only allow web/mail links from admin-entered data (blocks javascript: URLs).
+const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(url || '').trim()) ? String(url).trim() : fallback;
 %>
 <!DOCTYPE html>
 <html lang="en" class="scroll-smooth scroll-pt-20 overscroll-none">
@@ -47,7 +104,7 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
           "alternateName": ["RAC Kirtipur", "Rotaract Club Kirtipur"],
           "url": "https://rackirtipur.onrender.com/",
           "logo": "https://rackirtipur.onrender.com/logo.png",
-          "image": <%- JSON.stringify(optimizeCloudinaryImage(heroImageUrl, 1200, 'f_jpg')) %>,
+          "image": <%- jsonForScript(optimizeCloudinaryImage(heroImageUrl, 1200, 'f_jpg')) %>,
           "description": "RAC Kirtipur is the Rotaract Club of Kirtipur, Nepal, empowering young people through community service, leadership development, fellowship, and cultural heritage initiatives.",
           "foundingDate": "2020-07-01",
           "slogan": "Fellowship Through Service. Impact Through Unity.",
@@ -139,7 +196,7 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
           },
           "primaryImageOfPage": {
             "@type": "ImageObject",
-            "url": <%- JSON.stringify(optimizeCloudinaryImage(heroImageUrl, 1200, 'f_jpg')) %>,
+            "url": <%- jsonForScript(optimizeCloudinaryImage(heroImageUrl, 1200, 'f_jpg')) %>,
             "caption": "Rotaract Club of Kirtipur members in Kirtipur, Nepal"
           },
           "keywords": [
@@ -211,6 +268,15 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
             -webkit-text-fill-color: transparent;
             background-image: linear-gradient(to right, #d91b5c, #ff4d85);
         }
+
+        /* Respect the visitor's "reduce motion" setting: show content without animation. */
+        @media (prefers-reduced-motion: reduce) {
+            html { scroll-behavior: auto; }
+            .reveal-item, .animate-fade-in-up { opacity: 1 !important; transform: none !important; transition: none !important; animation: none !important; }
+            .animate-bounce, .animate-ping { animation: none !important; }
+        }
+
+        :focus-visible { outline-offset: 2px; }
 
         .active-nav-link {
             color: #d91b5c !important;
@@ -313,13 +379,13 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
                     </div>
                     
                     <div class="relative group cursor-pointer ml-4 lg:ml-8 z-50">
-                        <div id="translate-btn-container" class="flex items-center space-x-2 text-white bg-white/10 hover:bg-gray-200 px-4 py-2 rounded-full border border-white/20 transition-colors backdrop-blur-md shadow-lg">
+                        <div id="translate-btn-container" tabindex="0" role="button" aria-haspopup="true" aria-label="Change language" class="flex items-center space-x-2 text-white bg-white/10 hover:bg-white/25 px-4 py-2 rounded-full border border-white/20 transition-colors backdrop-blur-md shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-rota-cranberry">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129"></path></svg>
                             <span class="text-sm font-bold tracking-wider" id="current-lang">EN</span>
                             <svg class="w-3 h-3 transition-transform group-hover:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
                         </div>
                         
-                        <div class="absolute right-0 mt-2 w-36 bg-white rounded-xl shadow-2xl overflow-hidden opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-300 transform origin-top-right border border-gray-100 py-1">
+                        <div class="absolute right-0 mt-2 w-36 bg-white rounded-xl shadow-2xl overflow-hidden opacity-0 invisible group-hover:opacity-100 group-hover:visible group-focus-within:opacity-100 group-focus-within:visible transition-all duration-300 transform origin-top-right border border-gray-100 py-1">
                             <a href="#" onclick="doTranslate('en', 'EN', event)" class="block px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-rota-cranberry hover:text-white transition-colors">English (EN)</a>
                             <a href="#" onclick="doTranslate('ne', 'NE', event)" class="block px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-rota-cranberry hover:text-white transition-colors">नेपाली (NE)</a>
                             <a href="#" onclick="doTranslate('hi', 'HI', event)" class="block px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-rota-cranberry hover:text-white transition-colors">हिन्दी (HI)</a>
@@ -348,13 +414,12 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
         </div>
     </nav>
 
-    <section id="hero" class="relative h-screen w-full flex items-center justify-center overflow-hidden">
-        
+    <section id="hero" class="relative h-screen min-h-[560px] supports-[height:100svh]:h-[100svh] w-full flex items-center justify-center overflow-hidden">
+
         <div class="absolute inset-0 z-0 overflow-hidden">
             <img crossorigin="anonymous" src="<%= optimizeCloudinaryImage(heroImageUrl, 1280) %>" srcset="<%= optimizeCloudinaryImage(heroImageUrl, 480) %> 480w, <%= optimizeCloudinaryImage(heroImageUrl, 768) %> 768w, <%= optimizeCloudinaryImage(heroImageUrl, 1024) %> 1024w, <%= optimizeCloudinaryImage(heroImageUrl, 1440) %> 1440w" sizes="100vw" alt="RAC Kirtipur members at a community gathering in Kirtipur, Nepal" fetchpriority="high" loading="eager" decoding="async" class="w-full h-full object-cover fixed top-0 left-0" style="z-index: -1;" />
         </div>
-            <div class="absolute inset-0 bg-black/70"></div> 
-        </div>
+        <div class="absolute inset-0 bg-gradient-to-b from-black/70 via-black/55 to-black/80"></div>
 
         <div class="relative z-10 text-center px-4 max-w-5xl mx-auto flex flex-col items-center">
             
@@ -418,48 +483,48 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
                 </p>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-8 text-center reveal-item delay-200">
+            <div class="grid grid-cols-3 gap-3 sm:gap-6 md:gap-8 text-center reveal-item delay-200">
                 
                 <% 
-                    const statProjects = (stats && stats.find(s => s.key === 'projects_completed')) ? stats.find(s => s.key === 'projects_completed').value : '215';
-                    const statMembers = (stats && stats.find(s => s.key === 'active_members')) ? stats.find(s => s.key === 'active_members').value : '25';
-                    const statHours = (stats && stats.find(s => s.key === 'volunteer_hours')) ? stats.find(s => s.key === 'volunteer_hours').value : '25000';
+                    const statProjects = statValue('projects_completed', '215');
+                    const statMembers = statValue('active_members', '25');
+                    const statHours = statValue('volunteer_hours', '25000');
                 %>
-                <div class="group bg-white p-8 rounded-3xl shadow-lg hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border border-gray-100">
-                    <div class="w-14 h-14 mx-auto bg-rota-cranberry/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
-                        <svg class="w-7 h-7 text-rota-cranberry" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
+                <div class="group bg-white px-2 py-5 sm:p-8 rounded-2xl sm:rounded-3xl shadow-lg hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border border-gray-100">
+                    <div class="w-10 h-10 sm:w-14 sm:h-14 mx-auto <%= classList(statField('projects_completed', 'iconBg'), 'bg-rota-cranberry/10') %> <%= classList(statField('projects_completed', 'iconColor'), 'text-rota-cranberry') %> rounded-xl sm:rounded-2xl flex items-center justify-center mb-3 sm:mb-6 group-hover:scale-110 transition-transform duration-300">
+                        <% const icon_projects_completed = safeSvg(statField('projects_completed', 'iconSvg', '')); %><% if (icon_projects_completed) { %><%- icon_projects_completed %><% } else { %><svg class="w-5 h-5 sm:w-7 sm:h-7 text-rota-cranberry" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 002-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg><% } %>
                     </div>
                     <div class="flex justify-center items-baseline mb-2">
-                        <span class="font-heading counter-value text-5xl md:text-6xl font-black text-gray-900" data-target="<%= statProjects %>">0</span>
-                        <span class="font-heading text-4xl font-bold text-rota-gold ml-1">+</span>
+                        <span class="font-heading counter-value text-2xl sm:text-5xl md:text-6xl tabular-nums font-black text-gray-900" data-target="<%= statProjects %>">0</span>
+                        <span class="font-heading text-xl sm:text-4xl font-bold <%= classList(statField('projects_completed', 'plusColor'), 'text-rota-gold') %> ml-1">+</span>
                     </div>
-                    <p class="text-gray-500 font-bold uppercase tracking-widest text-xs mt-2">Projects Completed</p>
+                    <p class="text-gray-500 font-bold uppercase tracking-wider sm:tracking-widest text-[10px] sm:text-xs mt-1 sm:mt-2 leading-tight">Projects Completed</p>
                 </div>
 
-                <div onclick="openProjectModal('members-modal')" class="group bg-white p-8 rounded-3xl shadow-lg hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border border-gray-100 relative overflow-hidden cursor-pointer">
+                <div role="button" tabindex="0" aria-label="View the member roster" onclick="openProjectModal('members-modal')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProjectModal('members-modal')}" class="group focus:outline-none focus-visible:ring-2 focus-visible:ring-rota-cranberry bg-white px-2 py-5 sm:p-8 rounded-2xl sm:rounded-3xl shadow-lg hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border border-gray-100 relative overflow-hidden cursor-pointer">
                     <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-rota-gold to-rota-cranberry"></div>
-                    <div class="w-14 h-14 mx-auto bg-rota-gold/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
-                        <svg class="w-7 h-7 text-rota-gold" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
+                    <div class="w-10 h-10 sm:w-14 sm:h-14 mx-auto <%= classList(statField('active_members', 'iconBg'), 'bg-rota-gold/10') %> <%= classList(statField('active_members', 'iconColor'), 'text-rota-gold') %> rounded-xl sm:rounded-2xl flex items-center justify-center mb-3 sm:mb-6 group-hover:scale-110 transition-transform duration-300">
+                        <% const icon_active_members = safeSvg(statField('active_members', 'iconSvg', '')); %><% if (icon_active_members) { %><%- icon_active_members %><% } else { %><svg class="w-5 h-5 sm:w-7 sm:h-7 text-rota-gold" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg><% } %>
                     </div>
                     <div class="flex justify-center items-baseline mb-2">
-                        <span class="font-heading counter-value text-5xl md:text-6xl font-black text-gray-900" data-target="<%= statMembers %>">0</span>
-                        <span class="font-heading text-4xl font-bold text-rota-cranberry ml-1">+</span>
+                        <span class="font-heading counter-value text-2xl sm:text-5xl md:text-6xl tabular-nums font-black text-gray-900" data-target="<%= statMembers %>">0</span>
+                        <span class="font-heading text-xl sm:text-4xl font-bold <%= classList(statField('active_members', 'plusColor'), 'text-rota-cranberry') %> ml-1">+</span>
                     </div>
-                    <p class="text-gray-500 font-bold uppercase tracking-widest text-xs mt-2 group-hover:opacity-0 transition-opacity duration-300">Active Members</p>
-                    <div class="absolute bottom-8 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300 w-full">
+                    <p class="text-gray-500 font-bold uppercase tracking-wider sm:tracking-widest text-[10px] sm:text-xs mt-1 sm:mt-2 leading-tight md:group-hover:opacity-0 transition-opacity duration-300">Active Members</p>
+                    <div class="hidden md:block absolute bottom-8 left-1/2 -translate-x-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-300 w-full">
                         <p class="text-rota-cranberry font-bold uppercase tracking-widest text-xs">Click to view roster</p>
                     </div>
                 </div>
 
-                <div class="group bg-white p-8 rounded-3xl shadow-lg hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border border-gray-100">
-                    <div class="w-14 h-14 mx-auto bg-rota-cranberry/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300">
-                        <svg class="w-7 h-7 text-rota-cranberry" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                <div class="group bg-white px-2 py-5 sm:p-8 rounded-2xl sm:rounded-3xl shadow-lg hover:shadow-2xl hover:-translate-y-2 transition-all duration-300 border border-gray-100">
+                    <div class="w-10 h-10 sm:w-14 sm:h-14 mx-auto <%= classList(statField('volunteer_hours', 'iconBg'), 'bg-rota-cranberry/10') %> <%= classList(statField('volunteer_hours', 'iconColor'), 'text-rota-cranberry') %> rounded-xl sm:rounded-2xl flex items-center justify-center mb-3 sm:mb-6 group-hover:scale-110 transition-transform duration-300">
+                        <% const icon_volunteer_hours = safeSvg(statField('volunteer_hours', 'iconSvg', '')); %><% if (icon_volunteer_hours) { %><%- icon_volunteer_hours %><% } else { %><svg class="w-5 h-5 sm:w-7 sm:h-7 text-rota-cranberry" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg><% } %>
                     </div>
                     <div class="flex justify-center items-baseline mb-2">
-                        <span class="font-heading counter-value text-5xl md:text-6xl font-black text-gray-900" data-target="<%= statHours %>">0</span>
-                        <span class="font-heading text-4xl font-bold text-rota-gold ml-1">+</span>
+                        <span class="font-heading counter-value text-2xl sm:text-5xl md:text-6xl tabular-nums font-black text-gray-900" data-target="<%= statHours %>">0</span>
+                        <span class="font-heading text-xl sm:text-4xl font-bold <%= classList(statField('volunteer_hours', 'plusColor'), 'text-rota-gold') %> ml-1">+</span>
                     </div>
-                    <p class="text-gray-500 font-bold uppercase tracking-widest text-xs mt-2">Volunteer Hours</p>
+                    <p class="text-gray-500 font-bold uppercase tracking-wider sm:tracking-widest text-[10px] sm:text-xs mt-1 sm:mt-2 leading-tight">Volunteer Hours</p>
                 </div>
 
             </div>
@@ -492,7 +557,7 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
                             <div class="relative h-56 overflow-hidden">
                                 <img crossorigin="anonymous" src="<%= optimizeCloudinaryImage(event.imageUrl || 'https://images.unsplash.com/photo-1544928147-79a2dbc1f389?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80', 800) %>" alt="Rotaract Club of Kirtipur event: <%= event.title %>" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700">
                                 <div class="absolute top-4 left-4 bg-white/95 backdrop-blur-sm px-3 py-1.5 rounded-xl shadow-lg border border-gray-100">
-                                    <span class="text-rota-cranberry font-bold text-sm tracking-wide"><%= new Date(event.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) %></span>
+                                    <span class="text-rota-cranberry font-bold text-sm tracking-wide"><%= new Date(event.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'Asia/Kathmandu' }) %></span>
                                 </div>
                                 <div class="absolute top-4 right-4 bg-rota-cranberry text-white px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider shadow-lg">
                                     <%= event.type || 'Meeting' %>
@@ -509,7 +574,7 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
                                         <span class="truncate"><%= event.location || 'TBD' %></span>
                                     </div>
                                     <% if (event.rsvpLink) { %>
-                                        <a href="<%= event.rsvpLink %>" target="_blank" rel="noopener noreferrer" class="ml-4 bg-rota-cranberry text-white px-4 py-1.5 rounded-full text-xs font-bold hover:bg-rose-700 transition-colors shrink-0 shadow-md">RSVP</a>
+                                        <a href="<%= safeUrl(event.rsvpLink) %>" target="_blank" rel="noopener noreferrer" class="ml-4 bg-rota-cranberry text-white px-4 py-1.5 rounded-full text-xs font-bold hover:bg-rose-700 transition-colors shrink-0 shadow-md">RSVP</a>
                                     <% } %>
                                 </div>
                             </div>
@@ -548,19 +613,19 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
                 <% if (projects && projects.length > 0) { %>
                     <% projects.forEach((project, index) => { %>
                         <div class="reveal-item delay-<%= ((index % 3) + 1) * 100 %> group relative bg-gray-900 rounded-2xl overflow-hidden shadow-lg hover:shadow-2xl transition-all duration-300 border border-gray-800">
-                            <div class="relative h-64 overflow-hidden">
+                            <div class="relative h-72 lg:h-64 overflow-hidden">
                                 <img crossorigin="anonymous" src="<%= optimizeCloudinaryImage(project.imageUrl, 800) %>" alt="RAC Kirtipur service project: <%= project.title %>" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110">
                                 <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent opacity-80 group-hover:opacity-100 transition-opacity duration-300"></div>
                                 <div class="absolute top-4 left-4">
                                     <span class="<%= project.tagColorClass %> text-xs font-bold uppercase tracking-wider py-1 px-3 rounded-full shadow-md"><%= project.category %></span>
                                 </div>
                             </div>
-                            <div class="absolute bottom-0 left-0 w-full p-6 text-white transform transition-transform duration-300 translate-y-6 group-hover:translate-y-0">
-                                <h4 class="font-heading text-2xl font-bold mb-2"><%= project.title %></h4>
-                                <div class="opacity-0 h-0 overflow-hidden group-hover:opacity-100 group-hover:h-auto transition-all duration-300 delay-100">
-                                    <p class="text-gray-300 text-sm mb-4 leading-relaxed"><%= project.shortDescription %></p>
-                                    <button onclick="openProjectModal('project-modal-<%= project.id %>')" class="inline-flex items-center text-sm font-semibold text-white hover:text-gray-300 transition-colors cursor-pointer group/btn">
-                                        Read event details 
+                            <div class="absolute bottom-0 left-0 w-full p-5 sm:p-6 text-white transform transition-transform duration-300 lg:translate-y-6 lg:group-hover:translate-y-0 lg:group-focus-within:translate-y-0">
+                                <h4 class="font-heading text-xl sm:text-2xl font-bold mb-1 sm:mb-2"><%= project.title %></h4>
+                                <div class="lg:opacity-0 lg:h-0 overflow-hidden lg:group-hover:opacity-100 lg:group-hover:h-auto lg:group-focus-within:opacity-100 lg:group-focus-within:h-auto transition-all duration-300 delay-100">
+                                    <p class="text-gray-200 text-sm mb-3 lg:mb-4 leading-relaxed line-clamp-2"><%= project.shortDescription %></p>
+                                    <button type="button" onclick="openProjectModal('project-modal-<%= project.id %>')" class="inline-flex items-center text-sm font-semibold text-rota-gold hover:text-white transition-colors cursor-pointer group/btn rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
+                                        Read more
                                         <svg class="w-4 h-4 ml-1 transform group-hover/btn:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg>
                                     </button>
                                 </div>
@@ -568,8 +633,9 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
                         </div>
                     <% }) %>
                 <% } else { %>
-                    <div class="col-span-full bg-gray-100 rounded-2xl p-8 text-center text-gray-500">
-                        No projects found. Add some in the Admin Panel!
+                    <div class="col-span-full bg-white rounded-3xl p-12 text-center border border-gray-100">
+                        <h4 class="font-heading text-xl font-bold text-gray-900 mb-2">Projects coming soon</h4>
+                        <p class="text-gray-500">Follow our Facebook page below for the latest updates.</p>
                     </div>
                 <% } %>
             </div>
@@ -614,12 +680,12 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-16 items-center">
                 
                 <div class="reveal-item delay-100 relative">
-                    <% const activeTestimonial = (testimonials && testimonials.length > 0) ? testimonials[0] : {
+                    <% const testimonialList = (testimonials && testimonials.length > 0) ? testimonials : [{
                         quote: "The dedication of the Kirtipur Rotaractors transformed our children's home. Their library project didn't just fill empty shelves; it opened up new worlds for hundreds of students.",
                         authorInitials: "HP",
                         authorName: "Hari Prasad Sharma",
                         authorTitle: "Chairperson, COTS Nepal"
-                    }; %>
+                    }]; %>
                     
                     <div class="bg-white p-10 md:p-12 rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.05)] border border-gray-100 relative z-10 hover:-translate-y-1 transition-transform duration-500">
                         
@@ -629,19 +695,30 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
                             </svg>
                         </div>
 
-                        <p class="text-xl md:text-2xl font-medium leading-relaxed mb-8 text-gray-700 italic">
-                            "<%= activeTestimonial.quote %>"
-                        </p>
+                        <% testimonialList.forEach((t, ti) => { %>
+                        <div class="testimonial-slide<%= ti > 0 ? ' hidden' : '' %>" data-slide="<%= ti %>">
+                            <p class="text-xl md:text-2xl font-medium leading-relaxed mb-8 text-gray-700 italic">
+                                "<%= t.quote %>"
+                            </p>
                         
-                        <div class="flex items-center pt-6 border-t border-gray-100">
-                            <div class="w-12 h-12 rounded-full bg-rota-gold/20 flex items-center justify-center text-rota-gold font-bold text-lg mr-4 border border-rota-gold/30">
-                                <%= activeTestimonial.authorInitials || activeTestimonial.authorName.substring(0,2).toUpperCase() %>
-                            </div>
-                            <div>
-                                <h4 class="font-heading font-bold text-lg text-gray-900 tracking-wide"><%= activeTestimonial.authorName %></h4>
-                                <p class="text-gray-500 text-sm font-medium uppercase tracking-wider mt-0.5"><%= activeTestimonial.authorTitle %></p>
+                            <div class="flex items-center pt-6 border-t border-gray-100">
+                                <div class="w-12 h-12 rounded-full bg-rota-gold/20 flex items-center justify-center text-rota-gold font-bold text-lg mr-4 border border-rota-gold/30">
+                                    <%= t.authorInitials || t.authorName.substring(0,2).toUpperCase() %>
+                                </div>
+                                <div>
+                                    <h4 class="font-heading font-bold text-lg text-gray-900 tracking-wide"><%= t.authorName %></h4>
+                                    <p class="text-gray-500 text-sm font-medium uppercase tracking-wider mt-0.5"><%= t.authorTitle %></p>
+                                </div>
                             </div>
                         </div>
+                        <% }) %>
+                        <% if (testimonialList.length > 1) { %>
+                        <div class="flex justify-center gap-2 mt-6" role="tablist" aria-label="Testimonials">
+                            <% testimonialList.forEach((t, ti) => { %>
+                            <button type="button" class="testimonial-dot w-2.5 h-2.5 rounded-full transition-colors <%= ti === 0 ? 'bg-rota-cranberry' : 'bg-gray-300' %>" data-slide="<%= ti %>" aria-label="Show testimonial <%= ti + 1 %>"></button>
+                            <% }) %>
+                        </div>
+                        <% } %>
                     </div>
                 </div>
 
@@ -650,29 +727,29 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
                     <div class="space-y-5">
                         
                         <div class="h-48 reveal-item delay-200 group perspective-[1000px] cursor-pointer">
-                            <div class="relative w-full h-full transition-all duration-700 [transform-style:preserve-3d] group-hover:[transform:rotateY(180deg)] shadow-xl rounded-2xl">
+                            <% const look0 = galleryLook(0); %><div class="relative w-full h-full transition-all duration-700 [transform-style:preserve-3d] <%= look0.hover %> shadow-xl rounded-2xl">
                                 <div class="absolute inset-0 [-webkit-backface-visibility:hidden] [backface-visibility:hidden] rounded-2xl overflow-hidden">
                                     <img crossorigin="anonymous" src="<%= optimizeCloudinaryImage(galleryCards && galleryCards[0] ? galleryCards[0].imageUrl : 'https://res.cloudinary.com/hdakk4bs/image/upload/v1784909287/538837115_780728027811583_2099821907338216670_n_ywmoen.jpg', 800) %>" alt="<%= galleryCards && galleryCards[0] ? galleryCards[0].title : 'Community health project' %> — Rotaract Club of Kirtipur community service" loading="lazy" decoding="async" class="w-full h-full object-cover">
                                     <div class="absolute inset-0 bg-black/20"></div>
                                 </div>
-                                <div class="absolute inset-0 [-webkit-backface-visibility:hidden] [backface-visibility:hidden] [transform:rotateY(180deg)] bg-gradient-to-br from-rota-cranberry to-rose-900 rounded-2xl flex flex-col items-center justify-center p-5 text-center border border-white/20">
+                                <div class="absolute inset-0 [-webkit-backface-visibility:hidden] [backface-visibility:hidden] <%= look0.backFlip %> bg-gradient-to-br <%= look0.back %> rounded-2xl flex flex-col items-center justify-center p-5 text-center border border-white/20">
                                     <svg class="w-8 h-8 text-white/90 mb-2 drop-shadow-md" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path></svg>
                                     <h4 class="font-heading font-bold text-white text-lg leading-tight"><%= galleryCards && galleryCards[0] ? galleryCards[0].title : 'Community Health' %></h4>
-                                    <p class="text-rose-100 text-xs mt-2 font-medium"><%= galleryCards && galleryCards[0] ? galleryCards[0].subtitle : 'Free medical camps for locals' %></p>
+                                    <p class="<%= look0.sub %> text-xs mt-2 font-medium"><%= galleryCards && galleryCards[0] ? galleryCards[0].subtitle : 'Free medical camps for locals' %></p>
                                 </div>
                             </div>
                         </div>
 
                         <div class="h-64 reveal-item delay-300 group perspective-[1000px] cursor-pointer">
-                            <div class="relative w-full h-full transition-all duration-700 [transform-style:preserve-3d] group-hover:[transform:rotateY(-180deg)] shadow-xl rounded-2xl">
+                            <% const look1 = galleryLook(1); %><div class="relative w-full h-full transition-all duration-700 [transform-style:preserve-3d] <%= look1.hover %> shadow-xl rounded-2xl">
                                 <div class="absolute inset-0 [-webkit-backface-visibility:hidden] [backface-visibility:hidden] rounded-2xl overflow-hidden">
                                     <img crossorigin="anonymous" src="<%= optimizeCloudinaryImage(galleryCards && galleryCards[1] ? galleryCards[1].imageUrl : 'https://res.cloudinary.com/hdakk4bs/image/upload/v1784909287/641587486_925528169998234_1893351172076347606_n_mb3dgl.jpg', 800) %>" alt="<%= galleryCards && galleryCards[1] ? galleryCards[1].title : 'Education drive' %> — RAC Kirtipur youth service" loading="lazy" decoding="async" class="w-full h-full object-cover">
                                     <div class="absolute inset-0 bg-black/20"></div>
                                 </div>
-                                <div class="absolute inset-0 [-webkit-backface-visibility:hidden] [backface-visibility:hidden] [transform:rotateY(-180deg)] bg-gradient-to-br from-rota-gold to-yellow-600 rounded-2xl flex flex-col items-center justify-center p-5 text-center border border-white/20">
+                                <div class="absolute inset-0 [-webkit-backface-visibility:hidden] [backface-visibility:hidden] <%= look1.backFlip %> bg-gradient-to-br <%= look1.back %> rounded-2xl flex flex-col items-center justify-center p-5 text-center border border-white/20">
                                     <svg class="w-8 h-8 text-white/90 mb-2 drop-shadow-md" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
                                     <h4 class="font-heading font-bold text-white text-lg leading-tight"><%= galleryCards && galleryCards[1] ? galleryCards[1].title : 'Education Drive' %></h4>
-                                    <p class="text-yellow-50 text-xs mt-2 font-medium"><%= galleryCards && galleryCards[1] ? galleryCards[1].subtitle : 'Empowering the next generation' %></p>
+                                    <p class="<%= look1.sub %> text-xs mt-2 font-medium"><%= galleryCards && galleryCards[1] ? galleryCards[1].subtitle : 'Empowering the next generation' %></p>
                                 </div>
                             </div>
                         </div>
@@ -682,15 +759,15 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
                     <div class="space-y-5 pt-12">
                         
                         <div class="h-64 reveal-item delay-200 group perspective-[1000px] cursor-pointer">
-                            <div class="relative w-full h-full transition-all duration-700 [transform-style:preserve-3d] group-hover:[transform:rotateX(180deg)] shadow-xl rounded-2xl">
+                            <% const look2 = galleryLook(2); %><div class="relative w-full h-full transition-all duration-700 [transform-style:preserve-3d] <%= look2.hover %> shadow-xl rounded-2xl">
                                 <div class="absolute inset-0 [-webkit-backface-visibility:hidden] [backface-visibility:hidden] rounded-2xl overflow-hidden">
                                     <img crossorigin="anonymous" src="<%= optimizeCloudinaryImage(galleryCards && galleryCards[2] ? galleryCards[2].imageUrl : 'https://res.cloudinary.com/hdakk4bs/image/upload/v1784909287/511157032_730585986159121_2448056749987998455_n_swg6rw.jpg', 800) %>" alt="<%= galleryCards && galleryCards[2] ? galleryCards[2].title : 'Youth leadership activity' %> — Rotaract Club Kirtipur" loading="lazy" decoding="async" class="w-full h-full object-cover">
                                     <div class="absolute inset-0 bg-black/20"></div>
                                 </div>
-                                <div class="absolute inset-0 [-webkit-backface-visibility:hidden] [backface-visibility:hidden] [transform:rotateX(180deg)] bg-gradient-to-br from-rota-blue to-blue-900 rounded-2xl flex flex-col items-center justify-center p-5 text-center border border-white/20">
+                                <div class="absolute inset-0 [-webkit-backface-visibility:hidden] [backface-visibility:hidden] <%= look2.backFlip %> bg-gradient-to-br <%= look2.back %> rounded-2xl flex flex-col items-center justify-center p-5 text-center border border-white/20">
                                     <svg class="w-8 h-8 text-white/90 mb-2 drop-shadow-md" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
                                     <h4 class="font-heading font-bold text-white text-lg leading-tight"><%= galleryCards && galleryCards[2] ? galleryCards[2].title : 'Youth Leadership' %></h4>
-                                    <p class="text-blue-100 text-xs mt-2 font-medium"><%= galleryCards && galleryCards[2] ? galleryCards[2].subtitle : "Building tomorrow's leaders" %></p>
+                                    <p class="<%= look2.sub %> text-xs mt-2 font-medium"><%= galleryCards && galleryCards[2] ? galleryCards[2].subtitle : "Building tomorrow's leaders" %></p>
                                 </div>
                             </div>
                         </div>
@@ -711,9 +788,44 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
    
     <section id="board" class="py-24 bg-white/90 backdrop-blur-sm relative z-10">
         <div class="absolute top-1/2 left-0 w-64 h-64 bg-rota-cranberry/5 rounded-full blur-[100px] pointer-events-none -translate-y-1/2"></div>
-        
+        <%
+            const execOfficers = (members || []).filter(m => m.isBoardMember && m.isExecutiveOfficer);
+            const boardDirectors = (members || []).filter(m => m.isBoardMember && !m.isExecutiveOfficer);
+            const memberInitials = (name) => String(name || '').replace(/^(rtr|rtn|ptr)\.?\s+/i, '').split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase() || 'RC';
+            // One card for both groups. Photo when there is one, otherwise the member's initials.
+            const memberCard = (member, index, altPrefix) => {
+        %>
+                <div class="reveal-item delay-<%= (index % 4) * 100 + 100 %> w-full sm:w-[calc(50%-0.75rem)] lg:w-[calc(25%-1.5rem)] max-w-xs sm:max-w-none bg-white p-4 rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-500 border border-gray-100 group flex flex-col hover:-translate-y-2">
+                    <div class="relative w-full aspect-[4/5] overflow-hidden rounded-xl mb-4 shrink-0 bg-gradient-to-br from-rota-cranberry to-rose-900">
+                        <% if (member.image) { %>
+                        <img crossorigin="anonymous" src="<%= optimizeCloudinaryImage(member.image, 500) %>" alt="<%= altPrefix %> <%= member.name %>, <%= member.role %>" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700">
+                        <% } else { %>
+                        <div class="w-full h-full flex items-center justify-center" role="img" aria-label="<%= member.name %>">
+                            <span class="font-heading text-6xl font-black text-white/90 tracking-wider"><%= memberInitials(member.name) %></span>
+                        </div>
+                        <% } %>
+                        <div class="absolute inset-x-0 bottom-0 p-3 bg-gradient-to-t from-gray-900/85 to-transparent">
+                            <span class="inline-block bg-white/95 text-rota-cranberry text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-full shadow"><%= member.role %></span>
+                        </div>
+                    </div>
+
+                    <div class="text-center flex-1 flex flex-col">
+                        <h4 class="font-heading font-extrabold text-gray-900 text-lg mb-3"><%= member.name %></h4>
+                        <div class="pt-3 border-t border-gray-100 flex-1 flex flex-col">
+                            <p class="text-sm text-gray-600 italic mb-4 flex-1">"<%= member.vision || 'Dedicated to serving the community and fostering growth.' %>"</p>
+                            <div class="flex justify-center gap-4 mt-auto pb-2">
+                                <%# Members' personal email and phone are kept private: link to the club instead. %>
+                                <% if (clubContactEmail) { %>
+                                <a href="mailto:<%= clubContactEmail %>" title="Email the club" aria-label="Email the club" class="text-gray-400 hover:text-rota-cranberry transition-colors"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg></a>
+                                <% } %>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+        <% }; %>
+
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
-            
+
             <div class="text-center mb-16 reveal-item">
                 <div class="inline-flex items-center justify-center space-x-2 mb-3">
                     <span class="w-8 h-[2px] bg-rota-gold"></span>
@@ -723,44 +835,22 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
                     <span class="w-8 h-[2px] bg-rota-gold"></span>
                 </div>
                 <h3 class="font-heading text-3xl md:text-5xl font-extrabold text-gray-900">
-                    Meet the Executive Officers
+                    <%= execOfficers.length ? 'Meet the Executive Officers' : 'Meet Our Leadership' %>
                 </h3>
                 <p class="mt-4 text-gray-500 max-w-2xl mx-auto font-light text-lg">
                     The dedicated individuals steering our club towards greater community impact for the Rota Year 2026-27.
                 </p>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 md:gap-8 items-stretch mb-16">
-                <% members.filter(m => m.isBoardMember && m.isExecutiveOfficer).forEach((member, index) => { %>
-                <div class="reveal-item delay-<%= (index % 4) * 100 + 100 %> bg-white p-4 rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-500 border border-gray-100 group flex flex-col h-full hover:-translate-y-2">
-                    <div class="relative w-full aspect-[4/5] overflow-hidden rounded-xl mb-4 shrink-0">
-                        <img crossorigin="anonymous" src="<%= optimizeCloudinaryImage(member.image || 'https://via.placeholder.com/400x500?text=Member', 500) %>" alt="RAC Kirtipur executive officer <%= member.name %>, <%= member.role %>" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700">
-                        <div class="absolute inset-0 bg-gradient-to-t from-gray-900/90 via-rota-cranberry/80 to-transparent opacity-0 group-hover:opacity-100 backdrop-blur-[2px] transition-all duration-500 flex flex-col items-center justify-end pb-8">
-                            <span class="font-heading text-rota-gold font-bold text-sm tracking-[0.2em] uppercase mb-1 translate-y-4 group-hover:translate-y-0 transition-transform duration-500">Role</span>
-                            <span class="font-heading text-white font-bold text-xl tracking-wider translate-y-4 group-hover:translate-y-0 transition-transform duration-500 delay-75 text-center px-2"><%= member.role %></span>
-                        </div>
-                    </div>
-                    
-                    <div class="text-center flex-1 flex flex-col">
-                        <h4 class="font-heading font-extrabold text-gray-900 text-lg mb-3"><%= member.name %></h4>
-                        
-                        <div class="pt-3 border-t border-gray-100 flex-1 flex flex-col">
-                            <p class="text-sm text-gray-600 italic mb-4 flex-1">"<%= member.vision || 'Dedicated to serving the community and fostering growth.' %>"</p>
-                            <div class="flex justify-center gap-4 mt-auto pb-2">
-                                <% if(member.email) { %>
-                                <a href="mailto:<%= member.email %>" title="Email" class="text-gray-400 hover:text-rota-cranberry transition-colors"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg></a>
-                                <% } %>
-                                <% if(member.phone) { %>
-                                <a href="tel:<%= member.phone %>" title="Call" class="text-gray-400 hover:text-rota-blue transition-colors"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path></svg></a>
-                                <% } %>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <% }) %>
+            <% if (execOfficers.length) { %>
+            <div class="flex flex-wrap justify-center gap-6 items-stretch mb-20">
+                <% execOfficers.forEach((member, index) => memberCard(member, index, 'RAC Kirtipur executive officer')) %>
             </div>
+            <% } %>
 
-            <div class="text-center mb-12 reveal-item mt-20">
+            <% if (boardDirectors.length) { %>
+            <% if (execOfficers.length) { %>
+            <div class="text-center mb-12 reveal-item">
                 <h3 class="font-heading text-2xl md:text-4xl font-extrabold text-gray-900">
                     Board of Directors
                 </h3>
@@ -768,36 +858,18 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
                     The passionate leaders heading our various avenues of service.
                 </p>
             </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 md:gap-8 items-stretch">
-                <% members.filter(m => m.isBoardMember && !m.isExecutiveOfficer).forEach((member, index) => { %>
-                <div class="reveal-item delay-<%= (index % 4) * 100 + 100 %> bg-white p-4 rounded-2xl shadow-lg hover:shadow-2xl transition-all duration-500 border border-gray-100 group flex flex-col h-full hover:-translate-y-2">
-                    <div class="relative w-full aspect-[4/5] overflow-hidden rounded-xl mb-4 shrink-0">
-                        <img crossorigin="anonymous" src="<%= optimizeCloudinaryImage(member.image || 'https://via.placeholder.com/400x500?text=Member', 500) %>" alt="Rotaract Club of Kirtipur board member <%= member.name %>, <%= member.role %>" loading="lazy" decoding="async" class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700">
-                        <div class="absolute inset-0 bg-gradient-to-t from-gray-900/90 via-rota-cranberry/80 to-transparent opacity-0 group-hover:opacity-100 backdrop-blur-[2px] transition-all duration-500 flex flex-col items-center justify-end pb-8">
-                            <span class="font-heading text-rota-gold font-bold text-sm tracking-[0.2em] uppercase mb-1 translate-y-4 group-hover:translate-y-0 transition-transform duration-500">Role</span>
-                            <span class="font-heading text-white font-bold text-xl tracking-wider translate-y-4 group-hover:translate-y-0 transition-transform duration-500 delay-75 text-center px-2"><%= member.role %></span>
-                        </div>
-                    </div>
-                    
-                    <div class="text-center flex-1 flex flex-col">
-                        <h4 class="font-heading font-extrabold text-gray-900 text-lg mb-3"><%= member.name %></h4>
-                        
-                        <div class="pt-3 border-t border-gray-100 flex-1 flex flex-col">
-                            <p class="text-sm text-gray-600 italic mb-4 flex-1">"<%= member.vision || 'Dedicated to serving the community and fostering growth.' %>"</p>
-                            <div class="flex justify-center gap-4 mt-auto pb-2">
-                                <% if(member.email) { %>
-                                <a href="mailto:<%= member.email %>" title="Email" class="text-gray-400 hover:text-rota-cranberry transition-colors"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg></a>
-                                <% } %>
-                                <% if(member.phone) { %>
-                                <a href="tel:<%= member.phone %>" title="Call" class="text-gray-400 hover:text-rota-blue transition-colors"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z"></path></svg></a>
-                                <% } %>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <% }) %>
+            <% } %>
+            <div class="flex flex-wrap justify-center gap-6 items-stretch">
+                <% boardDirectors.forEach((member, index) => memberCard(member, index, 'Rotaract Club of Kirtipur board member')) %>
             </div>
+            <% } %>
+
+            <% if (!execOfficers.length && !boardDirectors.length) { %>
+            <div class="bg-gray-50 rounded-3xl p-12 text-center border border-gray-100 reveal-item max-w-xl mx-auto">
+                <h4 class="font-heading text-xl font-bold text-gray-900 mb-2">Our new board is being announced</h4>
+                <p class="text-gray-500">Check back soon to meet the team.</p>
+            </div>
+            <% } %>
         </div>
     </section>
 
@@ -836,7 +908,7 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
                             <span class="absolute top-4 right-4 text-[10px] font-extrabold uppercase tracking-widest bg-blue-500/10 text-blue-400 border border-blue-500/20 px-3 py-1 rounded-full">Tier 1 • Sponsor</span>
                             
                             <div class="w-16 h-16 mx-auto bg-white rounded-2xl flex items-center justify-center mb-5 border-2 border-blue-500/50 shadow-[0_0_15px_rgba(59,130,246,0.3)] p-1.5 group-hover:scale-110 transition-transform duration-300">
-                                <img crossorigin="anonymous" src="<%= optimizeCloudinaryImage('https://res.cloudinary.com/hdakk4bs/image/upload/v1785081271/308631013_464552259037961_5556843134288040009_n_jters6.jpg', 300) %>" alt="Parent Rotary Club logo: <%= familyClubs.find(c => c.type === 'parent')?.name || 'Rotary Club of Kirtipur' %>" loading="lazy" decoding="async" class="w-full h-full object-contain">
+                                <img crossorigin="anonymous" src="<%= optimizeCloudinaryImage(familyLogo('parent', 'https://res.cloudinary.com/hdakk4bs/image/upload/v1785081271/308631013_464552259037961_5556843134288040009_n_jters6.jpg'), 300) %>" alt="Parent Rotary Club logo: <%= familyClubs.find(c => c.type === 'parent')?.name || 'Rotary Club of Kirtipur' %>" loading="lazy" decoding="async" class="w-full h-full object-contain">
                             </div>
                             
                             <h4 class="text-xs font-bold text-blue-400 uppercase tracking-widest mb-1"><%= familyClubs.find(c => c.type === 'parent')?.sponsor || 'Parent Institution' %></h4>
@@ -871,7 +943,7 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
                                 
                                 <div class="flex items-center gap-4 mb-6">
                                     <div class="w-14 h-14 bg-white rounded-2xl flex items-center justify-center border-2 border-rota-cranberry/50 shadow-[0_0_15px_rgba(217,27,92,0.3)] group-hover:scale-110 transition-transform p-1.5">
-                                        <img crossorigin="anonymous" src="/logo.png" alt="Rotaract Club of Kirtipur (RAC Kirtipur) logo" width="131" height="133" loading="lazy" decoding="async" class="w-full h-full object-contain">
+                                        <img crossorigin="anonymous" src="<%= familyLogo('us', '/logo.png') %>" alt="Rotaract Club of Kirtipur (RAC Kirtipur) logo" width="131" height="133" loading="lazy" decoding="async" class="w-full h-full object-contain">
                                     </div>
                                     <div>
                                         <h4 class="text-xs font-bold text-rota-cranberry uppercase tracking-widest mb-1"><%= familyClubs.find(c => c.type === 'us')?.sponsor || 'Host Organization' %></h4>
@@ -906,7 +978,7 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
                                 
                                 <div class="flex items-center gap-4 mb-6">
                                     <div class="w-14 h-14 bg-white rounded-2xl flex items-center justify-center border-2 border-rota-gold/50 shadow-[0_0_15px_rgba(245,166,35,0.3)] group-hover:scale-110 transition-transform p-1.5">
-                                        <img crossorigin="anonymous" src="<%= optimizeCloudinaryImage('https://res.cloudinary.com/hdakk4bs/image/upload/v1785081004/logo.64b0cd7a64f5d38c1403_ddnawi.png', 300) %>" alt="Sister Rotaract Club of Tribhuvan University logo" loading="lazy" decoding="async" class="w-full h-full object-contain">
+                                        <img crossorigin="anonymous" src="<%= optimizeCloudinaryImage(familyLogo('sister', 'https://res.cloudinary.com/hdakk4bs/image/upload/v1785081004/logo.64b0cd7a64f5d38c1403_ddnawi.png'), 300) %>" alt="Sister Rotaract Club of Tribhuvan University logo" loading="lazy" decoding="async" class="w-full h-full object-contain">
                                     </div>
                                     <div>
                                         <h4 class="text-xs font-bold text-gray-400 group-hover:text-rota-gold uppercase tracking-widest mb-1"><%= familyClubs.find(c => c.type === 'sister')?.sponsor || 'Affiliated Chapter' %></h4>
@@ -926,7 +998,7 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
                             </div>
 
                             <div class="mt-6 pt-4 border-t border-gray-800">
-                                <a href="<%= familyClubs.find(c => c.type === 'sister')?.link || 'https://www.rotaractcluboftu.com/' %>" target="_blank" onclick="event.stopPropagation()" class="inline-flex items-center text-sm font-semibold text-rota-gold hover:text-white transition-colors group/link">
+                                <a href="<%= safeUrl(familyClubs.find(c => c.type === 'sister')?.link, 'https://www.rotaractcluboftu.com/') %>" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="inline-flex items-center text-sm font-semibold text-rota-gold hover:text-white transition-colors group/link">
                                     Visit Partner Platform 
                                     <svg class="w-4 h-4 ml-1.5 transform group-hover/link:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
                                 </a>
@@ -952,7 +1024,7 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
                             
                             <div>
                                 <div class="w-12 h-12 mx-auto bg-cyan-500/10 rounded-xl flex items-center justify-center mb-4 border border-cyan-500/20 group-hover:scale-110 transition-transform relative z-10">
-                                    <svg class="w-6 h-6 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                                    <% const logo_interact1 = familyLogo('interact1', ''); %><% if (logo_interact1) { %><img crossorigin="anonymous" src="<%= optimizeCloudinaryImage(logo_interact1, 120) %>" alt="<%= familyClubs.find(c => c.type === 'interact1')?.name || 'Interact club' %> logo" loading="lazy" decoding="async" class="w-full h-full object-contain rounded-xl"><% } else { %><svg class="w-6 h-6 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg><% } %>
                                 </div>
                                 <h4 class="text-white font-heading font-bold text-base mb-1 group-hover:text-cyan-300 transition-colors relative z-10"><%= familyClubs.find(c => c.type === 'interact1')?.name || 'Interact Club of Creative Academy' %></h4>
                                 <p class="text-xs text-gray-400 font-medium tracking-wide relative z-10 mb-4"><%= familyClubs.find(c => c.type === 'interact1')?.sponsor || 'Sponsored by RC Kirtipur' %></p>
@@ -978,7 +1050,7 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
                             
                             <div>
                                 <div class="w-12 h-12 mx-auto bg-gray-800 rounded-xl flex items-center justify-center mb-4 border border-gray-700 group-hover:scale-105 transition-transform relative z-10">
-                                    <svg class="w-6 h-6 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                                    <% const logo_interact2 = familyLogo('interact2', ''); %><% if (logo_interact2) { %><img crossorigin="anonymous" src="<%= optimizeCloudinaryImage(logo_interact2, 120) %>" alt="<%= familyClubs.find(c => c.type === 'interact2')?.name || 'Interact club' %> logo" loading="lazy" decoding="async" class="w-full h-full object-contain rounded-xl"><% } else { %><svg class="w-6 h-6 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg><% } %>
                                 </div>
                                 <h4 class="text-gray-300 font-heading font-bold text-base mb-1 group-hover:text-white transition-colors relative z-10"><%= familyClubs.find(c => c.type === 'interact2')?.name || 'Interact Club of Kirtipur Secondary School' %></h4>
                                 <p class="text-xs text-red-400/80 font-medium tracking-wide relative z-10 mb-4"><%= familyClubs.find(c => c.type === 'interact2')?.sponsor || 'Dormant since 2024/25' %></p>
@@ -1050,6 +1122,10 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
                         <p class="text-gray-400 mb-8 text-sm md:text-base">Drop us a message if you want to join our next meeting or collaborate on a project.</p>
                         
                         <form id="contactForm" action="/api/contact" method="POST" class="space-y-5">
+                            <!-- Spam trap: hidden from people, bots fill it in -->
+                            <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden;">
+                                <label>Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+                            </div>
                             
                             <div class="relative group/input">
                                 <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-500 group-focus-within/input:text-rota-cranberry transition-colors">
@@ -1275,28 +1351,28 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
                     <% const sc = (clubInfo) ? clubInfo : { facebookUrl: 'https://www.facebook.com/rotaractkirtipur', instagramUrl: 'https://www.instagram.com/rotaract_kirtipur/', tiktokUrl: 'https://www.tiktok.com/@rac.kirtipur', linkedinUrl: 'https://www.linkedin.com/company/rotaract-club-of-kirtipur/' }; %>
                     
                     <% if (sc.facebookUrl) { %>
-                    <a href="<%= sc.facebookUrl %>" target="_blank" class="group w-11 h-11 flex items-center justify-center rounded-full bg-gray-800 border border-gray-700 text-gray-400 hover:text-white hover:bg-rota-cranberry hover:border-rota-cranberry shadow-lg hover:shadow-[0_0_15px_rgba(217,27,92,0.6)] transition-all duration-300 hover:-translate-y-1.5">
+                    <a href="<%= safeUrl(sc.facebookUrl) %>" target="_blank" rel="noopener noreferrer" class="group w-11 h-11 flex items-center justify-center rounded-full bg-gray-800 border border-gray-700 text-gray-400 hover:text-white hover:bg-rota-cranberry hover:border-rota-cranberry shadow-lg hover:shadow-[0_0_15px_rgba(217,27,92,0.6)] transition-all duration-300 hover:-translate-y-1.5">
                         <span class="sr-only">Facebook</span>
                         <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" clip-rule="evenodd" /></svg>
                     </a>
                     <% } %>
                     
                     <% if (sc.instagramUrl) { %>
-                    <a href="<%= sc.instagramUrl %>" target="_blank" class="group w-11 h-11 flex items-center justify-center rounded-full bg-gray-800 border border-gray-700 text-gray-400 hover:text-white hover:bg-rota-cranberry hover:border-rota-cranberry shadow-lg hover:shadow-[0_0_15px_rgba(217,27,92,0.6)] transition-all duration-300 hover:-translate-y-1.5">
+                    <a href="<%= safeUrl(sc.instagramUrl) %>" target="_blank" rel="noopener noreferrer" class="group w-11 h-11 flex items-center justify-center rounded-full bg-gray-800 border border-gray-700 text-gray-400 hover:text-white hover:bg-rota-cranberry hover:border-rota-cranberry shadow-lg hover:shadow-[0_0_15px_rgba(217,27,92,0.6)] transition-all duration-300 hover:-translate-y-1.5">
                         <span class="sr-only">Instagram</span>
                         <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12.315 2c2.43 0 2.784.013 3.808.06 1.064.049 1.791.218 2.427.465a4.902 4.902 0 011.772 1.153 4.902 4.902 0 011.153 1.772c.247.636.416 1.363.465 2.427.048 1.067.06 1.407.06 4.123v.08c0 2.643-.012 2.987-.06 4.043-.049 1.064-.218 1.791-.465 2.427a4.902 4.902 0 01-1.153 1.772 4.902 4.902 0 01-1.772 1.153c-.636.247-1.363.416-2.427.465-1.067.048-1.407.06-4.123.06h-.08c-2.643 0-2.987-.012-4.043-.06-1.064-.049-1.791-.218-2.427-.465a4.902 4.902 0 01-1.772-1.153 4.902 4.902 0 01-1.153-1.772c-.247-.636-.416-1.363-.465-2.427-.047-1.024-.06-1.379-.06-3.808v-.63c0-2.43.013-2.784.06-3.808.049-1.064.218-1.791.465-2.427a4.902 4.902 0 011.153-1.772A4.902 4.902 0 015.45 2.525c.636-.247 1.363-.416 2.427-.465C8.901 2.013 9.256 2 11.685 2h.63zm-.081 1.802h-.468c-2.456 0-2.784.011-3.807.058-.975.045-1.504.207-1.857.344-.467.182-.8.398-1.15.748-.35.35-.566.683-.748 1.15-.137.353-.3.882-.344 1.857-.047 1.023-.058 1.351-.058 3.807v.468c0 2.456.011 2.784.058 3.807.045.975.207 1.504.344 1.857.182.466.399.8.748 1.15.35.35.683.566 1.15.748.353.137.882.3 1.857.344 1.054.048 1.37.058 4.041.058h.08c2.597 0 2.917-.01 3.96-.058.976-.045 1.505-.207 1.858-.344.466-.182.8-.398 1.15-.748.35-.35.566-.683.748-1.15.137-.353.3-.882.344-1.857.048-1.055.058-1.37.058-4.041v-.08c0-2.597-.01-2.917-.058-3.96-.045-.976-.207-1.505-.344-1.858a3.097 3.097 0 00-.748-1.15 3.098 3.098 0 00-1.15-.748c-.353-.137-.882-.3-1.857-.344-1.023-.047-1.351-.058-3.807-.058zM12 6.865a5.135 5.135 0 110 10.27 5.135 5.135 0 010-10.27zm0 1.802a3.333 3.333 0 100 6.666 3.333 3.333 0 000-6.666zm5.338-3.205a1.2 1.2 0 110 2.4 1.2 1.2 0 010-2.4z" clip-rule="evenodd" /></svg>
                     </a>
                     <% } %>
 
                     <% if (sc.tiktokUrl) { %>
-                    <a href="<%= sc.tiktokUrl %>" target="_blank" class="group w-11 h-11 flex items-center justify-center rounded-full bg-gray-800 border border-gray-700 text-gray-400 hover:text-white hover:bg-rota-cranberry hover:border-rota-cranberry shadow-lg hover:shadow-[0_0_15px_rgba(217,27,92,0.6)] transition-all duration-300 hover:-translate-y-1.5">
+                    <a href="<%= safeUrl(sc.tiktokUrl) %>" target="_blank" rel="noopener noreferrer" class="group w-11 h-11 flex items-center justify-center rounded-full bg-gray-800 border border-gray-700 text-gray-400 hover:text-white hover:bg-rota-cranberry hover:border-rota-cranberry shadow-lg hover:shadow-[0_0_15px_rgba(217,27,92,0.6)] transition-all duration-300 hover:-translate-y-1.5">
                         <span class="sr-only">TikTok</span>
                         <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 2.26-1.17 4.46-2.91 5.86-1.92 1.53-4.52 1.95-6.84 1.34-2.67-.71-4.82-2.89-5.46-5.59-.5-2.12-.13-4.43 1.05-6.26 1.18-1.84 3.19-3.08 5.35-3.41.22-.03.44-.06.66-.07v4.11c-1.16.14-2.28.79-3.04 1.68-.86 1-1.22 2.38-1 3.7.2 1.25.99 2.43 2.1 3.1 1.26.76 2.91.86 4.25.29 1.14-.49 1.99-1.5 2.27-2.73.13-.57.17-1.15.17-1.73V.02z" /></svg>
                     </a>
                     <% } %>
 
                     <% if (sc.linkedinUrl) { %>
-                    <a href="<%= sc.linkedinUrl %>" target="_blank" class="group w-11 h-11 flex items-center justify-center rounded-full bg-gray-800 border border-gray-700 text-gray-400 hover:text-white hover:bg-rota-cranberry hover:border-rota-cranberry shadow-lg hover:shadow-[0_0_15px_rgba(217,27,92,0.6)] transition-all duration-300 hover:-translate-y-1.5">
+                    <a href="<%= safeUrl(sc.linkedinUrl) %>" target="_blank" rel="noopener noreferrer" class="group w-11 h-11 flex items-center justify-center rounded-full bg-gray-800 border border-gray-700 text-gray-400 hover:text-white hover:bg-rota-cranberry hover:border-rota-cranberry shadow-lg hover:shadow-[0_0_15px_rgba(217,27,92,0.6)] transition-all duration-300 hover:-translate-y-1.5">
                         <span class="sr-only">LinkedIn</span>
                         <svg class="h-5 w-5" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z" clip-rule="evenodd" /></svg>
                     </a>
@@ -1516,19 +1592,25 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
 
             const animateCountUp = (element) => {
                 const target = parseInt(element.getAttribute('data-target'), 10);
-                const duration = 2000; 
+                // Thousands separators: 25000 reads as 25,000.
+                const fmt = (n) => n.toLocaleString('en-US');
+                if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                    element.innerText = fmt(target);
+                    return;
+                }
+                const duration = 2000;
                 let startTime = null;
 
                 const step = (currentTime) => {
                     if (!startTime) startTime = currentTime;
                     const progress = Math.min((currentTime - startTime) / duration, 1);
-                    const easeProgress = 1 - Math.pow(1 - progress, 4); 
-                    element.innerText = Math.floor(easeProgress * target);
-                    
+                    const easeProgress = 1 - Math.pow(1 - progress, 4);
+                    element.innerText = fmt(Math.floor(easeProgress * target));
+
                     if (progress < 1) {
                         window.requestAnimationFrame(step);
                     } else {
-                        element.innerText = target; 
+                        element.innerText = fmt(target);
                     }
                 };
                 window.requestAnimationFrame(step);
@@ -1546,6 +1628,33 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
             document.querySelectorAll('.counter-value').forEach(counter => counterObserver.observe(counter));
             
         });
+    </script>
+
+    <!-- Testimonial rotation (only when there is more than one) -->
+    <script>
+        (function () {
+            const slides = document.querySelectorAll('.testimonial-slide');
+            const dots = document.querySelectorAll('.testimonial-dot');
+            if (slides.length < 2) return;
+            let current = 0;
+            let timer = null;
+            const show = (i) => {
+                current = (i + slides.length) % slides.length;
+                slides.forEach((el, n) => el.classList.toggle('hidden', n !== current));
+                dots.forEach((el, n) => {
+                    el.classList.toggle('bg-rota-cranberry', n === current);
+                    el.classList.toggle('bg-gray-300', n !== current);
+                    el.setAttribute('aria-selected', n === current ? 'true' : 'false');
+                });
+            };
+            const restart = () => { clearInterval(timer); timer = setInterval(() => show(current + 1), 8000); };
+            dots.forEach((dot) => dot.addEventListener('click', () => { show(Number(dot.dataset.slide)); restart(); }));
+            const card = slides[0].parentElement;
+            card.addEventListener('mouseenter', () => clearInterval(timer));
+            card.addEventListener('mouseleave', restart);
+            show(0);
+            restart();
+        })();
     </script>
 
     <script>
@@ -1689,44 +1798,44 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
     <script>
         const clubData = {
             'parent': {
-                title: <%- JSON.stringify(familyClubs.find(c => c.type === 'parent')?.name || 'Rotary Club of Kirtipur') %>,
-                badge: <%- JSON.stringify(familyClubs.find(c => c.type === 'parent')?.modalBadge || 'Tier 1   Sponsor Club') %>,
+                title: <%- jsonForScript(familyClubs.find(c => c.type === 'parent')?.name || 'Rotary Club of Kirtipur') %>,
+                badge: <%- jsonForScript(familyClubs.find(c => c.type === 'parent')?.modalBadge || 'Tier 1   Sponsor Club') %>,
                 color: 'blue',
-                desc: <%- JSON.stringify(familyClubs.find(c => c.type === 'parent')?.modalDescription || 'The guiding force...') %>,
-                date: <%- JSON.stringify(familyClubs.find(c => c.type === 'parent')?.charterDate || 'July 4 2020') %>,
-                focus: <%- JSON.stringify(familyClubs.find(c => c.type === 'parent')?.modalFocus || 'Global Grants & Infrastructure') %>
+                desc: <%- jsonForScript(familyClubs.find(c => c.type === 'parent')?.modalDescription || 'The guiding force...') %>,
+                date: <%- jsonForScript(familyClubs.find(c => c.type === 'parent')?.charterDate || 'July 4 2020') %>,
+                focus: <%- jsonForScript(familyClubs.find(c => c.type === 'parent')?.modalFocus || 'Global Grants & Infrastructure') %>
             },
             'us': {
-                title: <%- JSON.stringify(familyClubs.find(c => c.type === 'us')?.name || 'Rotaract Club of Kirtipur') %>,
-                badge: <%- JSON.stringify(familyClubs.find(c => c.type === 'us')?.modalBadge || 'Primary Node') %>,
+                title: <%- jsonForScript(familyClubs.find(c => c.type === 'us')?.name || 'Rotaract Club of Kirtipur') %>,
+                badge: <%- jsonForScript(familyClubs.find(c => c.type === 'us')?.modalBadge || 'Primary Node') %>,
                 color: 'cranberry',
-                desc: <%- JSON.stringify(familyClubs.find(c => c.type === 'us')?.modalDescription || 'That is us! Chartered in the heart...') %>,
-                date: <%- JSON.stringify(familyClubs.find(c => c.type === 'us')?.charterDate || 'July 1, 2020') %>,
-                focus: <%- JSON.stringify(familyClubs.find(c => c.type === 'us')?.modalFocus || 'Youth Empowerment & Heritage') %>
+                desc: <%- jsonForScript(familyClubs.find(c => c.type === 'us')?.modalDescription || 'That is us! Chartered in the heart...') %>,
+                date: <%- jsonForScript(familyClubs.find(c => c.type === 'us')?.charterDate || 'July 1, 2020') %>,
+                focus: <%- jsonForScript(familyClubs.find(c => c.type === 'us')?.modalFocus || 'Youth Empowerment & Heritage') %>
             },
             'sister': {
-                title: <%- JSON.stringify(familyClubs.find(c => c.type === 'sister')?.name || 'Rotaract Club of Tribhuvan University (TU)') %>,
-                badge: <%- JSON.stringify(familyClubs.find(c => c.type === 'sister')?.modalBadge || 'Sister Club') %>,
+                title: <%- jsonForScript(familyClubs.find(c => c.type === 'sister')?.name || 'Rotaract Club of Tribhuvan University (TU)') %>,
+                badge: <%- jsonForScript(familyClubs.find(c => c.type === 'sister')?.modalBadge || 'Sister Club') %>,
                 color: 'gold',
-                desc: <%- JSON.stringify(familyClubs.find(c => c.type === 'sister')?.modalDescription || 'Based within the prestigious...') %>,
-                date: <%- JSON.stringify(familyClubs.find(c => c.type === 'sister')?.charterDate || '29 August 2023') %>,
-                focus: <%- JSON.stringify(familyClubs.find(c => c.type === 'sister')?.modalFocus || 'Professional & Academic Growth') %>
+                desc: <%- jsonForScript(familyClubs.find(c => c.type === 'sister')?.modalDescription || 'Based within the prestigious...') %>,
+                date: <%- jsonForScript(familyClubs.find(c => c.type === 'sister')?.charterDate || '29 August 2023') %>,
+                focus: <%- jsonForScript(familyClubs.find(c => c.type === 'sister')?.modalFocus || 'Professional & Academic Growth') %>
             },
             'interact1': {
-                title: <%- JSON.stringify(familyClubs.find(c => c.type === 'interact1')?.name || 'Interact Club of Creative Academy') %>,
-                badge: <%- JSON.stringify(familyClubs.find(c => c.type === 'interact1')?.modalBadge || 'Active Partner') %>,
+                title: <%- jsonForScript(familyClubs.find(c => c.type === 'interact1')?.name || 'Interact Club of Creative Academy') %>,
+                badge: <%- jsonForScript(familyClubs.find(c => c.type === 'interact1')?.modalBadge || 'Active Partner') %>,
                 color: 'cyan',
-                desc: <%- JSON.stringify(familyClubs.find(c => c.type === 'interact1')?.modalDescription || 'Our first sponsored Interact Club...') %>,
-                date: <%- JSON.stringify(familyClubs.find(c => c.type === 'interact1')?.charterDate || 'August 14 2023') %>,
-                focus: <%- JSON.stringify(familyClubs.find(c => c.type === 'interact1')?.modalFocus || 'Early Leadership & Green Initiatives') %>
+                desc: <%- jsonForScript(familyClubs.find(c => c.type === 'interact1')?.modalDescription || 'Our first sponsored Interact Club...') %>,
+                date: <%- jsonForScript(familyClubs.find(c => c.type === 'interact1')?.charterDate || 'August 14 2023') %>,
+                focus: <%- jsonForScript(familyClubs.find(c => c.type === 'interact1')?.modalFocus || 'Early Leadership & Green Initiatives') %>
             },
             'interact2': {
-                title: <%- JSON.stringify(familyClubs.find(c => c.type === 'interact2')?.name || 'Interact Club of Kirtipur Secondary School') %>,
-                badge: <%- JSON.stringify(familyClubs.find(c => c.type === 'interact2')?.modalBadge || 'Dormant Chapter') %>,
+                title: <%- jsonForScript(familyClubs.find(c => c.type === 'interact2')?.name || 'Interact Club of Kirtipur Secondary School') %>,
+                badge: <%- jsonForScript(familyClubs.find(c => c.type === 'interact2')?.modalBadge || 'Dormant Chapter') %>,
                 color: 'gray',
-                desc: <%- JSON.stringify(familyClubs.find(c => c.type === 'interact2')?.modalDescription || 'Previously one of our most active...') %>,
-                date: <%- JSON.stringify(familyClubs.find(c => c.type === 'interact2')?.charterDate || '[INT2_DATE]') %>,
-                focus: <%- JSON.stringify(familyClubs.find(c => c.type === 'interact2')?.modalFocus || 'Pending Revival') %>
+                desc: <%- jsonForScript(familyClubs.find(c => c.type === 'interact2')?.modalDescription || 'Previously one of our most active...') %>,
+                date: <%- jsonForScript(familyClubs.find(c => c.type === 'interact2')?.charterDate || '[INT2_DATE]') %>,
+                focus: <%- jsonForScript(familyClubs.find(c => c.type === 'interact2')?.modalFocus || 'Pending Revival') %>
             }
         };
 
@@ -1865,7 +1974,7 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
 
 
     <script>
-        const welcomeImages = <%- JSON.stringify(notices.map(n => optimizeCloudinaryImage(n.imageUrl, 1200))) %>;
+        const welcomeImages = <%- jsonForScript(notices.map(n => optimizeCloudinaryImage(n.imageUrl, 1200))) %>;
 
         let currentWelcomeIndex = 0;
 
@@ -1958,6 +2067,8 @@ const optimizeCloudinaryImage = (source, width, format = 'f_auto') => {
 
     async function doTranslate(langCode, label, event) {
         if (event) event.preventDefault();
+        // Close the menu (it stays open while something inside it has focus).
+        if (document.activeElement) document.activeElement.blur();
 
         const langSpan = document.getElementById('current-lang');
         const originalLabel = langSpan ? langSpan.innerText : 'EN';

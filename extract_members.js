@@ -1,5 +1,16 @@
 import fs from 'fs';
 import { PrismaClient } from '@prisma/client';
+
+// DANGER: this one-off migration script DELETES EVERY MEMBER and re-imports
+// names from the old static HTML. It is kept only for reference.
+const CONFIRM_FLAG = '--yes-delete-all-members';
+if (!process.argv.includes(CONFIRM_FLAG)) {
+  let target = 'unknown database';
+  try { target = new URL(process.env.DATABASE_URL).host; } catch {}
+  console.error(`Refusing to run: this script deletes ALL members in ${target}.`);
+  console.error(`If you really mean it, run: node extract_members.js ${CONFIRM_FLAG}`);
+  process.exit(1);
+}
  // I need cheerio, let's install it or just use regex
 
 // I will use regex since cheerio isn't installed.

@@ -6,6 +6,9 @@
   "scripts": {
     "start": "node init-db.js && node server.js",
     "dev": "node server.js",
+    "dev:test": "node --env-file=.env.test server.js",
+    "db:push": "prisma db push",
+    "db:seed": "node seed.js",
     "build:css": "tailwindcss -i ./styles/tailwind.css -o ./public/css/tailwind.css --minify"
   },
   "type": "module",
@@ -14,12 +17,14 @@
     "@adminjs/prisma": "^5.0.3",
     "@prisma/client": "^5.22.0",
     "adminjs": "^7.8.13",
+    "connect-pg-simple": "^10.0.0",
     "dotenv": "^16.4.5",
     "ejs": "^3.1.10",
     "express": "^4.21.1",
     "express-formidable": "^1.2.0",
     "express-session": "^1.18.1",
-    "nodemailer": "^9.0.5"
+    "nodemailer": "^9.0.5",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "prisma": "^5.22.0",
