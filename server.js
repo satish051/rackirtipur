@@ -74,6 +74,16 @@ const Components = {
     Dashboard: componentLoader.add('Dashboard', `${__dirname}components/Dashboard`)
 };
 
+  // Sidebar groups. Feather icon names: https://feathericons.com
+  const NAV = {
+    website: { name: 'Website', icon: 'Layout' },
+    people: { name: 'People', icon: 'Users' },
+    inbox: { name: 'Inbox & Email', icon: 'Mail' },
+    family: { name: 'Rotary Family', icon: 'Share2' },
+    settings: { name: 'Settings', icon: 'Settings' },
+  };
+  const longText = { type: 'textarea', props: { rows: 5 } };
+
   const admin = new AdminJS({
     
     componentLoader,
@@ -88,32 +98,82 @@ const Components = {
             take: 5,
             orderBy: { createdAt: 'desc' }
         });
-        
-        return { membersCount, projectsCount, eventsCount, messagesCount, recentMessages };
+        // Same rule as the website: events from the start of today in Nepal time.
+        const upcomingEvents = await prisma.event.findMany({
+            where: { date: { gte: startOfTodayInNepal() } },
+            orderBy: { date: 'asc' },
+            take: 4,
+            select: { id: true, title: true, date: true, location: true, type: true },
+        });
+        const upcomingCount = await prisma.event.count({ where: { date: { gte: startOfTodayInNepal() } } });
+        const boardCount = await prisma.member.count({ where: { isBoardMember: true } });
+        const subscribersCount = await prisma.member.count({
+            where: { receiveNotifications: true, AND: [{ email: { not: null } }, { email: { not: '' } }] },
+        });
+
+        return { membersCount, projectsCount, eventsCount, messagesCount, recentMessages, upcomingEvents, upcomingCount, boardCount, subscribersCount };
       }
     },
 
     resources: [
       {
         resource: { model: getModelByName('Project'), client: prisma },
-        options: { navigation: { name: 'Content' } }
+        options: {
+          navigation: NAV.website,
+          listProperties: ['title', 'category', 'createdAt'],
+          sort: { sortBy: 'createdAt', direction: 'desc' },
+          properties: {
+            shortDescription: longText,
+            detailedInfo: { ...longText, props: { rows: 10 } },
+            tagColorClass: { description: 'Tailwind classes for the category tag, e.g. "bg-rota-cranberry text-white".' },
+          },
+        }
       },
       {
         resource: { model: getModelByName('Stat'), client: prisma },
-        options: { navigation: { name: 'Content' } }
+        options: {
+          navigation: NAV.website,
+          listProperties: ['key', 'value'],
+          properties: {
+            key: { description: 'One of: projects_completed, active_members, volunteer_hours.' },
+            value: { description: 'Digits only are shown on the site, e.g. 25000 shows as 25,000+.' },
+            iconSvg: { ...longText, description: 'Optional inline <svg>. Leave blank for the default icon.' },
+          },
+        }
       },
       {
         resource: { model: getModelByName('Testimonial'), client: prisma },
-        options: { navigation: { name: 'Content' } }
+        options: {
+          navigation: NAV.website,
+          listProperties: ['authorName', 'authorTitle'],
+          properties: { quote: longText },
+        }
       },
       {
         resource: { model: getModelByName('Member'), client: prisma },
-        options: { navigation: { name: 'Content' } }
+        options: {
+          navigation: NAV.people,
+          listProperties: ['name', 'role', 'isBoardMember', 'isExecutiveOfficer', 'receiveNotifications'],
+          filterProperties: ['name', 'role', 'isBoardMember', 'isExecutiveOfficer', 'receiveNotifications'],
+          properties: {
+            vision: longText,
+            image: { description: 'Photo URL (Cloudinary). Leave blank to show initials.' },
+            isBoardMember: { description: 'Show on the website in the leadership section.' },
+            isExecutiveOfficer: { description: 'Show under "Executive Officers" (needs Board Member too).' },
+            receiveNotifications: { description: 'Gets bulk emails and new-event emails.' },
+          },
+        }
       },
       {
         resource: { model: getModelByName('Event'), client: prisma },
         options: { 
-          navigation: { name: 'Content' },
+          navigation: NAV.website,
+          listProperties: ['title', 'date', 'type', 'location'],
+          sort: { sortBy: 'date', direction: 'desc' },
+          properties: {
+            description: longText,
+            rsvpLink: { description: 'Optional link for the RSVP button.' },
+          },
           actions: {
             new: {
               after: async (response, request, context) => {
@@ -132,20 +192,35 @@ const Components = {
       },
       {
         resource: { model: getModelByName('NoticePopup'), client: prisma },
-        options: { navigation: { name: 'Content' } }
-      },
-      {
-        resource: { model: getModelByName('ClubInfo'), client: prisma },
-        options: { navigation: { name: 'Settings' } }
+        options: {
+          navigation: NAV.website,
+          listProperties: ['imageUrl', 'isActive', 'order', 'createdAt'],
+          sort: { sortBy: 'order', direction: 'asc' },
+        }
       },
       {
         resource: { model: getModelByName('GalleryCard'), client: prisma },
-        options: { navigation: { name: 'Content' } }
+        options: {
+          navigation: NAV.website,
+          listProperties: ['title', 'subtitle', 'themeColor', 'order'],
+          sort: { sortBy: 'order', direction: 'asc' },
+          properties: {
+            themeColor: { availableValues: [
+              { value: 'cranberry', label: 'Cranberry' }, { value: 'gold', label: 'Gold' }, { value: 'blue', label: 'Blue' },
+            ] },
+            flipDirection: { availableValues: [
+              { value: 'right', label: 'Flip right' }, { value: 'left', label: 'Flip left' }, { value: 'up', label: 'Flip up' },
+            ] },
+          },
+        }
       },
       {
         resource: { model: getModelByName('ContactMessage'), client: prisma },
         options: {
-          navigation: { name: 'Communications' },
+          navigation: NAV.inbox,
+          listProperties: ['name', 'email', 'isRead', 'createdAt'],
+          filterProperties: ['name', 'email', 'isRead', 'createdAt'],
+          sort: { sortBy: 'createdAt', direction: 'desc' },
           properties: {
             message: { type: 'textarea', isVisible: { list: false, show: true, edit: false, filter: true } },
             name: { isVisible: { edit: false, list: true, show: true, filter: true } },
@@ -157,9 +232,11 @@ const Components = {
       {
         resource: { model: getModelByName('BulkEmail'), client: prisma },
         options: {
-          navigation: { name: 'Communications' },
+          navigation: NAV.inbox,
+          listProperties: ['subject', 'sentTo', 'sentAt'],
+          sort: { sortBy: 'sentAt', direction: 'desc' },
           properties: {
-            body: { type: 'textarea' },
+            body: { ...longText, props: { rows: 10 }, description: 'Sent to every member with an email who has notifications on.' },
             sentTo: { isVisible: { edit: false, filter: true, list: true, show: true } },
             sentAt: { isVisible: { edit: false, filter: true, list: true, show: true } },
           },
@@ -231,9 +308,21 @@ const Components = {
         }
       },
       {
+        resource: { model: getModelByName('FamilyClub'), client: prisma },
+        options: {
+          navigation: NAV.family,
+          listProperties: ['name', 'type', 'clubId', 'isActive'],
+          properties: {
+            description: longText,
+            modalDescription: longText,
+          },
+        }
+      },
+      {
         resource: { model: getModelByName('EmailConfig'), client: prisma },
         options: {
-          navigation: { name: 'Settings' },
+          navigation: NAV.settings,
+          listProperties: ['emailAddress', 'smtpHost', 'smtpPort', 'isConfigured'],
           properties: {
             appPassword: {
               type: 'password',
@@ -292,8 +381,11 @@ const Components = {
         }
       },
       {
-        resource: { model: getModelByName('FamilyClub'), client: prisma },
-        options: { navigation: { name: 'Rotary Family' } }
+        resource: { model: getModelByName('ClubInfo'), client: prisma },
+        options: {
+          navigation: NAV.settings,
+          listProperties: ['addressName', 'email', 'meetingTime'],
+        }
       },
     ],
     branding: {
@@ -301,6 +393,7 @@ const Components = {
       logo: '/logo.png',
       favicon: '/logo.png',
       softwareBrothers: false,
+      withMadeWithLove: false,
       theme: {
         colors: {
           primary100: '#d91b5c',
@@ -331,7 +424,21 @@ const Components = {
             EmailConfig: 'Email Config',
             FamilyClub: 'Family Club',
             'Rotary Family': 'Rotary Family',
-            ContactMessage: 'Inbox (Contact Form)'
+            ContactMessage: 'Contact Messages',
+            Website: 'Website',
+            People: 'People',
+            'Inbox & Email': 'Inbox & Email',
+            Project: 'Projects',
+            Stat: 'Impact Stats',
+            Testimonial: 'Testimonials',
+            Member: 'Members',
+            Event: 'Events',
+            NoticePopup: 'Notice Popups',
+            ClubInfo: 'Club Info',
+            GalleryCard: 'Gallery Cards',
+            BulkEmail: 'Bulk Emails',
+            EmailConfig: 'Email Settings',
+            FamilyClub: 'Family Clubs'
           },
           components: {
             Login: {
