@@ -70,6 +70,8 @@ const rotaYear = (() => {
     const end2 = String(start + 1).slice(2);
     return { start, label: start + '–' + end2, short: start + '/' + end2 };
 })();
+// Admin value, or '' when it is empty or still a placeholder like "[INT2_ID]".
+const filled = (v) => { const t = String(v == null ? '' : v).trim(); return /^\[.*\]$/.test(t) ? '' : t; };
 const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(url || '').trim()) ? String(url).trim() : fallback;
 %>
 <!DOCTYPE html>
@@ -1169,7 +1171,7 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
                                 <p class="text-xs text-red-400/80 font-medium tracking-wide relative z-10 mb-4"><%= familyClubs.find(c => c.type === 'interact2')?.sponsor || 'Dormant since 2024/25' %></p>
                             </div>
 
-                            <% const int2 = familyClubs.find(c => c.type === 'interact2') || {}; %>
+                            <% const int2raw = familyClubs.find(c => c.type === 'interact2') || {}; const int2 = { clubId: filled(int2raw.clubId), charterDate: filled(int2raw.charterDate) }; %>
                             <% if (int2.clubId || int2.charterDate) { %>
                             <div class="flex items-center justify-center gap-2 relative z-10">
                                 <% if (int2.clubId) { %>
@@ -1954,7 +1956,7 @@ const safeUrl = (url, fallback = '#') => /^(https?:|mailto:|tel:)/i.test(String(
                 badge: <%- jsonForScript(familyClubs.find(c => c.type === 'interact2')?.modalBadge || 'Dormant Chapter') %>,
                 color: 'gray',
                 desc: <%- jsonForScript(familyClubs.find(c => c.type === 'interact2')?.modalDescription || 'Previously one of our most active...') %>,
-                date: <%- jsonForScript(familyClubs.find(c => c.type === 'interact2')?.charterDate || 'Not recorded') %>,
+                date: <%- jsonForScript(filled(familyClubs.find(c => c.type === 'interact2')?.charterDate) || 'Not recorded') %>,
                 focus: <%- jsonForScript(familyClubs.find(c => c.type === 'interact2')?.modalFocus || 'Pending Revival') %>
             }
         };
