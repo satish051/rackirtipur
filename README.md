@@ -36,10 +36,12 @@ npm install
 ```
 
 ### 3. Environment Variables
-Create a `.env` file in the root directory and add the following configuration:
+Copy `.env.example` to `.env` and fill it in. The server refuses to start without `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `COOKIE_PASSWORD`:
 ```env
 # Database Connection (Replace with your PostgreSQL URL)
 DATABASE_URL="postgresql://user:password@hostname/dbname?sslmode=require"
+# Direct (unpooled) URL for the Prisma CLI; locally it can be the same as DATABASE_URL
+DIRECT_URL="postgresql://user:password@hostname/dbname?sslmode=require"
 
 # AdminJS Login Credentials
 ADMIN_EMAIL="your_email@example.com"
@@ -60,6 +62,8 @@ node seed.js
 npm start
 ```
 The public website will be available at `http://localhost:3000`, and you can log into the admin dashboard at `http://localhost:3000/admin`.
+
+To run against a local throwaway database instead, put its settings in `.env.test` and use `npm run dev:test`. Values in `.env.test` take precedence over `.env`.
 
 ### Frontend Stylesheet
 The public site's Tailwind CSS is compiled into `public/css/tailwind.css`. After changing Tailwind classes or the theme, regenerate it with:
